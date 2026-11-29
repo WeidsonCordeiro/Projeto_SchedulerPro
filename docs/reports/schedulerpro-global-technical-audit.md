@@ -62,7 +62,7 @@ Comparação com relatórios históricos: Stage 37 documentava **108** ficheiros
 | Timezone / contrato de datas API | `STAGE_35`–`STAGE_36_*` (várias partes) |
 | Preço histórico / status | `STAGE_33`, `STAGE_34` |
 | Booking público / tokens | `STAGE_31_*` |
-| Convites cliente | `STAGE_32_CLIENT_INVITE_REPORT.md`, `docs/stage-32.1-remover-dar-acesso.md` |
+| Convites cliente | `STAGE_32_CLIENT_INVITE_REPORT.md`, [`stage-32.1-remover-dar-acesso.md`](stage-32.1-remover-dar-acesso.md) |
 | Auditoria frontend Setmore | `stage-37-frontend-audit-setmore-comparison.md` |
 | Calendário unificado | `stage-51-7`, `stage-51-8` (+ validações 51.x.1) |
 

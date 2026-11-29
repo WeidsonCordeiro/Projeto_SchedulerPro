@@ -1,6 +1,9 @@
 # Documentação SchedulerPro
 
-Índice orientado à navegação. O repositório contém dezenas de relatórios em `docs/` (~188 ficheiros entre `.md` e um log histórico em `tasks/`); este ficheiro aponta para os **documentos canónicos** por tema, sem listar tudo.
+Índice orientado à navegação. O repositório contém dezenas de relatórios em `docs/` (~250 ficheiros `.md` entre `reports/`, `tasks/`, `audits/` e guias); este ficheiro aponta para os **documentos canónicos** por tema, sem listar tudo.
+
+**Catálogo por estágio / convenções de nome:** [`reports/README.md`](reports/README.md).  
+**Stages 26–31 (ex-raiz):** [`reports/archive/root-stages/README.md`](reports/archive/root-stages/README.md).
 
 ---
 
@@ -9,14 +12,20 @@
 | Pasta | Finalidade |
 |-------|------------|
 | [`tasks/`](tasks/) | Relatórios de **tarefas** e validações (flakes, correções de testes, sync documental, roadmap completo). Metadados Git e resultados de corridas **na data da tarefa**. |
-| [`audits/`](audits/) | **Entradas curtas** (stubs) e auditorias por área; muitos stubs redireccionam para o relatório completo em `tasks/` ou `reports/`. |
-| [`reports/`](reports/) | Relatórios de **produto e implementação** por feature (dashboard O1/O2/O5, timezone picker, estágios nomeados `schedulerpro-*`, etc.). |
+| [`audits/`](audits/) | Auditorias read-only e stubs; muitos stubs redireccionam para o relatório completo em `tasks/` ou `reports/`. |
+| [`reports/`](reports/) | Relatórios de **produto e implementação** por feature (dashboard O1/O2/O5, timezone picker, estágios `stage-*` / `STAGE_*`, série `schedulerpro-*`). |
+| [`reports/archive/root-stages/`](reports/archive/root-stages/) | Histórico `STAGE-26`–`31` migrado da raiz do repositório. |
+| [`guides/`](guides/) | Guias (ex.: copy PT). |
+| [`operacao/`](operacao/) | Notas operacionais (ex.: CSP). |
 
 ### Política de leitura
 
 - Relatórios históricos **não foram reescritos** na sincronização documental de 2026-11-16.
-- Para o **estado actual da suite frontend** em `develop`, use primeiro: [`reports/frontend-quality-status-2026-11-16.md`](reports/frontend-quality-status-2026-11-16.md).
+- Para **auditoria frontend mais recente** (read-only), comece por [`audits/frontend-audit-quick-2026-11-28.md`](audits/frontend-audit-quick-2026-11-28.md) e a cadeia listada em [Auditoria frontend (nov 2026)](#auditoria-frontend-nov-2026).
+- Snapshot de **suite frontend** (integração PR #139–#142, histórico): [`reports/frontend-quality-status-2026-11-16.md`](reports/frontend-quality-status-2026-11-16.md).
+- Para **backend**, referência viva: [`audits/server-audit-2026-11-29.md`](audits/server-audit-2026-11-29.md).
 - Contagens como **1604/1610** ou **1606/1610** são execuções anteriores; a última validação documentada em integração é **1610/1610** (ver qualidade e [`tasks/dashboard-o5-refresh-tests-stabilization.md`](tasks/dashboard-o5-refresh-tests-stabilization.md)).
+- **Novos** documentos de auditoria read-only → pasta `audits/`; implementações e estágios → `reports/` ou `tasks/` conforme a tabela acima.
 
 ---
 
@@ -93,11 +102,34 @@ Outros passos: `reports/schedulerpro-timezone-picker-step-6-4b-*`.
 
 ---
 
-## Qualidade frontend
+## Auditoria frontend (nov 2026)
 
 | Documento | Notas |
 |-----------|--------|
-| [`reports/frontend-quality-status-2026-11-16.md`](reports/frontend-quality-status-2026-11-16.md) | **Referência actual** (integração PR #139–#142) |
+| [`audits/frontend-audit-quick-2026-11-28.md`](audits/frontend-audit-quick-2026-11-28.md) | **Mais recente** — pós Wave 2 |
+| [`audits/frontend-audit-followup-2026-11-27.md`](audits/frontend-audit-followup-2026-11-27.md) | Follow-up pós onda FE-FU |
+| [`audits/frontend-audit-followup-2026-11-24.md`](audits/frontend-audit-followup-2026-11-24.md) | Follow-up intermédio |
+| [`audits/frontend-complete-audit-2026-11-23.md`](audits/frontend-complete-audit-2026-11-23.md) | Auditoria completa inicial |
+| [`tasks/fe-wave-2-roadmap.md`](tasks/fe-wave-2-roadmap.md) | Roadmap de execução FE |
+
+Implementações derivadas: prefixo `tasks/fe-*` (perf, a11y, sec, fu-*).
+
+---
+
+## Auditoria backend (nov 2026)
+
+| Documento | Notas |
+|-----------|--------|
+| [`audits/server-audit-2026-11-29.md`](audits/server-audit-2026-11-29.md) | Auditoria read-only; onda HIGH (H1–H4) mergeada; pausa MEDIUM/LOW |
+| [`tasks/server-hardening-roadmap.md`](tasks/server-hardening-roadmap.md) | Roadmap quando hardening for retomado |
+
+---
+
+## Qualidade frontend (testes / histórico)
+
+| Documento | Notas |
+|-----------|--------|
+| [`reports/frontend-quality-status-2026-11-16.md`](reports/frontend-quality-status-2026-11-16.md) | Snapshot integração PR #139–#142 |
 | [`tasks/frontend-final-quality-audit.md`](tasks/frontend-final-quality-audit.md) | Auditoria 13/11 (HEAD histórico) |
 | [`tasks/frontend-suite-flakes-diagnostic.md`](tasks/frontend-suite-flakes-diagnostic.md) | Diagnóstico T1–T6 |
 | [`tasks/appointments-listview-date-tests-fix.md`](tasks/appointments-listview-date-tests-fix.md) | PR #141 — T3/T4 |
@@ -110,7 +142,9 @@ Outros passos: `reports/schedulerpro-timezone-picker-step-6-4b-*`.
 
 ## Auditorias técnicas (`audits/`)
 
-Lista completa de stubs e auditorias: ficheiros em [`audits/`](audits/). Destaques além dos já citados: appointment expiration, company, dashboard O2/O5, booking write conflict.
+Lista completa: ficheiros em [`audits/`](audits/). Destaques além dos já citados: appointment expiration, company, dashboard O2/O5, booking write conflict, **frontend/server nov 2026** (secções acima).
+
+Consolidação histórica de achados (backlog canónico): [`reports/schedulerpro-phase-h-final-consolidation.md`](reports/schedulerpro-phase-h-final-consolidation.md).
 
 ---
 

@@ -49,11 +49,12 @@ Projeto_SchedulerPro/
 ├── server/          # API Express
 │   └── src/         # modules, routes, middlewares, config, …
 ├── docs/            # Documentação (tasks, audits, reports)
-│   └── README.md    # Índice navegável
+│   ├── README.md    # Índice canónico por tema
+│   └── reports/     # Relatórios de estágio e implementação (+ archive/)
 └── README.md        # Este ficheiro
 ```
 
-Outros ficheiros na raiz (por exemplo relatórios de estágios `STAGE-*.md`) são histórico de sessões; a documentação canónica evoluída está em `docs/`.
+Toda a documentação vive em `docs/`. Relatórios antigos que estavam na raiz (`STAGE-26`–`31`) estão em [`docs/reports/archive/root-stages/`](docs/reports/archive/root-stages/).
 
 ---
 
@@ -129,7 +130,7 @@ Execute **em cada pacote** (`client/` ou `server/`):
 | `npm run typecheck` | TypeScript sem emit |
 | `npm run build` | Build de produção |
 
-**Estado da qualidade frontend** (sem substituir uma corrida local sua): [`docs/reports/frontend-quality-status-2026-11-16.md`](docs/reports/frontend-quality-status-2026-11-16.md).
+**Auditorias recentes** (read-only): frontend [`docs/audits/frontend-audit-quick-2026-11-28.md`](docs/audits/frontend-audit-quick-2026-11-28.md) · backend [`docs/audits/server-audit-2026-11-29.md`](docs/audits/server-audit-2026-11-29.md). **Snapshot de suite** (histórico): [`docs/reports/frontend-quality-status-2026-11-16.md`](docs/reports/frontend-quality-status-2026-11-16.md).
 
 **Produção (servidor):** após `npm run build`, `npm start` executa `node dist/server.js`.
 
@@ -139,8 +140,10 @@ Execute **em cada pacote** (`client/` ou `server/`):
 
 | Documento | Conteúdo |
 |-----------|----------|
-| [`docs/README.md`](docs/README.md) | Índice de `tasks/`, `audits/`, `reports/` |
-| [`docs/reports/frontend-quality-status-2026-11-16.md`](docs/reports/frontend-quality-status-2026-11-16.md) | Snapshot de qualidade frontend (2026-11-16) |
+| [`docs/README.md`](docs/README.md) | Índice canónico por tema (`tasks/`, `audits/`, `reports/`) |
+| [`docs/reports/README.md`](docs/reports/README.md) | Catálogo de relatórios por estágio e convenções de nome |
+| [`docs/audits/frontend-audit-quick-2026-11-28.md`](docs/audits/frontend-audit-quick-2026-11-28.md) | Auditoria frontend mais recente |
+| [`docs/audits/server-audit-2026-11-29.md`](docs/audits/server-audit-2026-11-29.md) | Auditoria backend (hardening HIGH concluído) |
 | [`docs/tasks/ROADMAP_AUDIT_2026-11-11.md`](docs/tasks/ROADMAP_AUDIT_2026-11-11.md) | Roadmap e auditoria geral (snapshot 11/11/2026) |
 
-Relatórios antigos mantêm HEAD e data originais; para interpretar resultados de testes ao longo do tempo, use o documento de qualidade acima e a cronologia referenciada lá.
+Relatórios antigos mantêm HEAD e data originais; use [`docs/README.md`](docs/README.md) para a cronologia de qualidade e auditorias.
