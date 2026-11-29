@@ -1,3 +1,4 @@
+/** Chave por `req.ip`; em produção atrás de proxy use `TRUST_PROXY`. */
 import { Request } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 

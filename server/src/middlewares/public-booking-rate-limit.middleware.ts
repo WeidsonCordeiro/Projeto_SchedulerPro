@@ -14,13 +14,10 @@
 *
 * Chave: IP do cliente + identificador da rota.
  *
- * • O IP é lido de `req.ip` e NUNCA de `X-Forwarded-For`. A
- *   aplicação não configura `trust proxy`, portanto qualquer
- *   `X-Forwarded-For` seria um cabeçalho controlado por quem faz
- *   o pedido: usá-lo permitiria contornar o limite com uma
- *   rotação trivial de valores. Se um dia existir um proxy
- *   fiável à frente, o correto é configurar `trust proxy` e o
- *   Express passa a derivar o `req.ip` de forma confiável.
+ * • O IP é `req.ip`. Com `TRUST_PROXY` (ver `resolveTrustProxy` e
+ *   `app.set("trust proxy")`) o Express deriva o IP do cliente a
+ *   partir de `X-Forwarded-For` só para proxies fiáveis. Sem
+ *   `TRUST_PROXY`, não confiar em cabeçalhos enviados pelo cliente.
  * • O IP é normalizado para IPv4/subnet IPv6 com
  *   `ipKeyGenerator`, evitando contornar o limite alternando
  *   representações do mesmo endereço.
