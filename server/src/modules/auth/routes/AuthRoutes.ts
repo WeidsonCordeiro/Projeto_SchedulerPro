@@ -26,20 +26,36 @@ import { registerValidator } from "../validators/register.validator";
 import { forgotPasswordValidator } from "../validators/forgot-password.validator";
 import { resetPasswordValidator } from "../validators/reset-password.validator";
 import { verifyEmailValidator } from "../validators/verify-email.validator";
+import {
+  authForgotPasswordRateLimit,
+  authLoginRateLimit,
+  authRefreshRateLimit,
+  authRegisterRateLimit,
+  authResetPasswordRateLimit,
+  authVerifyEmailRateLimit,
+} from "../../../middlewares/auth-rate-limit.middleware";
 
 const router = Router();
 
 router.post(
   "/register",
+  authRegisterRateLimit,
   registerValidator,
   validateRequest,
   AuthController.register,
 );
-router.post("/login", loginValidator, validateRequest, AuthController.login);
-router.post("/refresh", AuthController.refresh);
+router.post(
+  "/login",
+  authLoginRateLimit,
+  loginValidator,
+  validateRequest,
+  AuthController.login,
+);
+router.post("/refresh", authRefreshRateLimit, AuthController.refresh);
 router.get("/me", AuthMiddleware.authenticate, AuthController.me);
 router.get(
   "/verify-email",
+  authVerifyEmailRateLimit,
   verifyEmailValidator,
   validateRequest,
   AuthController.verifyEmail,
@@ -47,12 +63,14 @@ router.get(
 router.post("/logout", AuthMiddleware.authenticate, AuthController.logout);
 router.post(
   "/forgot-password",
+  authForgotPasswordRateLimit,
   forgotPasswordValidator,
   validateRequest,
   AuthController.forgotPassword,
 );
 router.post(
   "/reset-password",
+  authResetPasswordRateLimit,
   resetPasswordValidator,
   validateRequest,
   AuthController.resetPassword,
