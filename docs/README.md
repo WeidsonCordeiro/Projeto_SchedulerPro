@@ -16,7 +16,7 @@
 | [`reports/`](reports/) | Relatórios de **produto e implementação** por feature (dashboard O1/O2/O5, timezone picker, estágios `stage-*` / `STAGE_*`, série `schedulerpro-*`). |
 | [`reports/archive/root-stages/`](reports/archive/root-stages/) | Histórico `STAGE-26`–`31` migrado da raiz do repositório. |
 | [`guides/`](guides/) | Guias (ex.: copy PT). |
-| [`operacao/`](operacao/) | Notas operacionais (ex.: CSP). |
+| [`operacao/`](operacao/) | Deploy, CSP e notas operacionais. |
 
 ### Política de leitura
 
@@ -154,6 +154,17 @@ Consolidação histórica de achados (backlog canónico): [`reports/schedulerpro
 |-----------|--------|
 | [`tasks/documentation-sync-audit.md`](tasks/documentation-sync-audit.md) | Auditoria read-only pré-implementação (pode estar untracked até commit) |
 | [`tasks/documentation-sync-implementation.md`](tasks/documentation-sync-implementation.md) | Relatório da TASK 1 (este ciclo) |
+
+---
+
+## Publicação (Vercel + Render)
+
+| Documento | Notas |
+|-----------|--------|
+| [`operacao/deploy-vercel-render.md`](operacao/deploy-vercel-render.md) | Primeiro deploy, proxy `/api`, variáveis, domínio futuro |
+| [`operacao/frontend-csp-exemplo.md`](operacao/frontend-csp-exemplo.md) | Cabeçalhos CSP na entrega estática |
+
+Ficheiros de infra no repo: [`render.yaml`](../render.yaml) (API), [`client/vercel.json`](../client/vercel.json) (SPA + rewrite).
 
 ---
 

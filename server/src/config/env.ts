@@ -52,7 +52,8 @@ export const env = {
     /**
      * Porta do servidor
      */
-    PORT: Number(process.env.APP_PORT) || 3000,
+    /** Render/Railway expõem `PORT`; local e `.env` usam `APP_PORT`. */
+    PORT: Number(process.env.APP_PORT ?? process.env.PORT) || 3000,
   },
   jwt: {
     /**

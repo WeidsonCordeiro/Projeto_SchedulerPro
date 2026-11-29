@@ -145,5 +145,8 @@ Execute **em cada pacote** (`client/` ou `server/`):
 | [`docs/audits/frontend-audit-quick-2026-11-28.md`](docs/audits/frontend-audit-quick-2026-11-28.md) | Auditoria frontend mais recente |
 | [`docs/audits/server-audit-2026-11-29.md`](docs/audits/server-audit-2026-11-29.md) | Auditoria backend (hardening HIGH concluído) |
 | [`docs/tasks/ROADMAP_AUDIT_2026-11-11.md`](docs/tasks/ROADMAP_AUDIT_2026-11-11.md) | Roadmap e auditoria geral (snapshot 11/11/2026) |
+| [`docs/operacao/deploy-vercel-render.md`](docs/operacao/deploy-vercel-render.md) | Publicação Vercel (client) + Render (server) |
 
 Relatórios antigos mantêm HEAD e data originais; use [`docs/README.md`](docs/README.md) para a cronologia de qualidade e auditorias.
+
+**CI:** GitHub Actions testa e faz build de `client/` e `server/` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). O deploy é feito nas plataformas (não via Actions).

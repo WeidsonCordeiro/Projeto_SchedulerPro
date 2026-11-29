@@ -1,0 +1,41 @@
+# Blueprint Render — Web Service (API). Ajuste `name` e região no dashboard.
+# Variáveis sensíveis: definir no Render (sync: false). Não commitar valores reais.
+
+services:
+  - type: web
+    name: schedulerpro-api
+    runtime: node
+    region: oregon
+    plan: free
+    rootDir: server
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: APP_NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: REFRESH_SECRET
+        sync: false
+      - key: RESET_PASSWORD_SECRET
+        sync: false
+      - key: EMAIL_VERIFICATION_SECRET
+        sync: false
+      - key: PUBLIC_APPOINTMENT_TOKEN_ENCRYPTION_KEYS
+        sync: false
+      - key: PUBLIC_APPOINTMENT_TOKEN_ENCRYPTION_ACTIVE_VERSION
+        value: v1
+      - key: FRONTEND_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
