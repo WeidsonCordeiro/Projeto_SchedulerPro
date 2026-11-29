@@ -49,3 +49,14 @@ export function canAssignRole(actorRole: Role, targetRole: Role): boolean {
   if (actorRole === Role.CLIENT) return false;
   return RoleHierarchy[actorRole] >= RoleHierarchy[targetRole];
 }
+
+/**
+ * O actor só pode gerir contas de hierarquia **estritamente inferior**.
+ * Contas CLIENT são geridas pelo fluxo de convite, não por /users.
+ */
+export function canManageUser(actorRole: Role, targetRole: Role): boolean {
+  if (actorRole === Role.CLIENT || targetRole === Role.CLIENT) {
+    return false;
+  }
+  return RoleHierarchy[actorRole] > RoleHierarchy[targetRole];
+}

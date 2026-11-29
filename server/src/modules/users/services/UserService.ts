@@ -25,7 +25,7 @@ import { welcomeTemplate } from "../../../providers/mail/templates/welcome.templ
 import CompanyRepository from "../../companies/repositories/CompanyRepository";
 import Logger from "../../../providers/logger";
 import { env } from "../../../config/env";
-import { Role, canAssignRole } from "../../../constants/roles";
+import { Role, canAssignRole, canManageUser } from "../../../constants/roles";
 import JwtProvider from "../../../providers/security/JwtProvider";
 import { TokenType } from "../../../constants/token-type";
 import type { UserDocument } from "../models/User.model";
@@ -172,7 +172,11 @@ class UserService {
    * Remove um utilizador.
    * ==========================================================
    */
-  public async delete(id: string, companyId: string): Promise<void> {
+  public async delete(
+    id: string,
+    companyId: string,
+    actorRole: Role,
+  ): Promise<void> {
     const user = await this.userRepository.findById(id);
     if (!user) {
       throw new AppError(HttpMessages.USER_NOT_FOUND, HttpStatus.NOT_FOUND);
@@ -183,6 +187,7 @@ class UserService {
         HttpStatus.FORBIDDEN,
       );
     }
+    this.assertCanManageUser(actorRole, user.role);
     await this.userRepository.softDelete(id);
   }
 
@@ -207,6 +212,9 @@ class UserService {
         HttpMessages.USER_NOT_PREVILEGES,
         HttpStatus.FORBIDDEN,
       );
+    }
+    if (actorUserId !== id) {
+      this.assertCanManageUser(actorRole, user.role);
     }
     if (dto.role !== undefined) {
       /**
@@ -244,6 +252,15 @@ class UserService {
 
   private validateRoleAssignment(actorRole: Role, targetRole: Role): void {
     if (!canAssignRole(actorRole, targetRole)) {
+      throw new AppError(
+        HttpMessages.USER_NOT_PREVILEGES,
+        HttpStatus.FORBIDDEN,
+      );
+    }
+  }
+
+  private assertCanManageUser(actorRole: Role, targetRole: Role): void {
+    if (!canManageUser(actorRole, targetRole)) {
       throw new AppError(
         HttpMessages.USER_NOT_PREVILEGES,
         HttpStatus.FORBIDDEN,
@@ -406,7 +423,7 @@ class UserService {
    * Ativa um utilizador.
    * ==========================================================
    */
-  public async activate(id: string, companyId: string) {
+  public async activate(id: string, companyId: string, actorRole: Role) {
     const user = await this.userRepository.findById(id);
 
     if (!user) {
@@ -419,6 +436,8 @@ class UserService {
         HttpStatus.FORBIDDEN,
       );
     }
+
+    this.assertCanManageUser(actorRole, user.role);
 
     const updatedUser = await this.userRepository.activate(id);
 
@@ -430,7 +449,7 @@ class UserService {
    * Desativa um utilizador.
    * ==========================================================
    */
-  public async deactivate(id: string, companyId: string) {
+  public async deactivate(id: string, companyId: string, actorRole: Role) {
     const user = await this.userRepository.findById(id);
 
     if (!user) {
@@ -443,6 +462,8 @@ class UserService {
         HttpStatus.FORBIDDEN,
       );
     }
+
+    this.assertCanManageUser(actorRole, user.role);
 
     const updatedUser = await this.userRepository.deactivate(id);
 
