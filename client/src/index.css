@@ -1399,6 +1399,31 @@ button,
     border-radius: 0.6rem;
     margin-left: 0;
   }
+  .dashboard-kpis {
+    --bs-gutter-x: 0.5rem;
+    --bs-gutter-y: 0.5rem;
+  }
+  .dashboard-kpis > .col-12:not(:only-child) {
+    flex: 0 0 auto;
+    width: 50%;
+  }
+  .dashboard-kpis .dashboard-kpi {
+    border-top-width: 2px;
+  }
+  .dashboard-kpis .dashboard-kpi .card-body {
+    padding: 0.55rem 0.65rem;
+  }
+  .dashboard-kpis .dashboard-kpi .card-title {
+    font-size: 0.68rem;
+    margin-bottom: 0.15rem !important;
+  }
+  .dashboard-kpis .dashboard-kpi .card-text {
+    font-size: 1.2rem !important;
+    line-height: 1.2;
+  }
+  .dashboard-kpis .dashboard-kpi .bi.fs-4 {
+    font-size: 1.15rem !important;
+  }
   .company-public-booking-link {
     flex-wrap: wrap;
     gap: var(--sp-btn-action-gap);

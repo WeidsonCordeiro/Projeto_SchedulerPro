@@ -1,3 +1,4 @@
+import "../../styles/page-segment-toolbar.css";
 import "../../styles/reports-ranking.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import reportsApi from "../../api/endpoints/reports.api";
@@ -12,6 +13,7 @@ import {
   buildReportRange,
   formatReportDate,
   REPORT_PERIOD_LABELS,
+  REPORT_PERIOD_SEGMENT_LABELS,
   type ReportPeriodKey,
   type ReportRangeISO,
 } from "../../config/reportPeriod";
@@ -300,15 +302,18 @@ export default function ReportsPage() {
       <PageHeader
         title="Relatórios"
         description="Acompanhe o desempenho da operação no período selecionado."
-        actions={
-          <span className="text-muted small">Período: {periodDescription}</span>
-        }
       />
 
-      <div className="mb-4">
-        <div className="filter-bar">
+      <div className="reports-period-shell appointments-schedule-toolbar">
+        <div className="calendar-toolbar">
+          <h2
+            className="calendar-toolbar-label calendar-toolbar-period"
+            aria-live="polite"
+          >
+            {periodDescription}
+          </h2>
           <div
-            className="btn-group btn-group-sm"
+            className="calendar-toolbar-views btn-group btn-group-sm"
             role="group"
             aria-label="Período do relatório"
           >
@@ -321,9 +326,16 @@ export default function ReportsPage() {
                     period === key ? "btn-primary" : "btn-outline-primary"
                   }`}
                   aria-pressed={period === key}
+                  aria-label={REPORT_PERIOD_LABELS[key]}
+                  title={REPORT_PERIOD_LABELS[key]}
                   onClick={() => selectPeriod(key)}
                 >
-                  {REPORT_PERIOD_LABELS[key]}
+                  <span className="d-none d-md-inline">
+                    {REPORT_PERIOD_LABELS[key]}
+                  </span>
+                  <span className="d-md-none">
+                    {REPORT_PERIOD_SEGMENT_LABELS[key]}
+                  </span>
                 </button>
               )
             )}
@@ -331,7 +343,8 @@ export default function ReportsPage() {
         </div>
 
         {period === "custom" && (
-          <div className="row g-2 align-items-end mt-2">
+          <div className="reports-period-custom">
+          <div className="row g-2 align-items-end flex-grow-1">
             <div className="col-auto">
               <label htmlFor="report-start" className="form-label small mb-1">
                 Início
@@ -382,6 +395,7 @@ export default function ReportsPage() {
                 <p className="text-danger small mb-0">{customError}</p>
               </div>
             )}
+          </div>
           </div>
         )}
       </div>
