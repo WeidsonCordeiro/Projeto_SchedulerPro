@@ -5,7 +5,15 @@
 | **Data** | 29/11/2026 |
 | **Âmbito** | `server/` (Express 5, Mongoose, JWT/cookies, multi-tenant) |
 | **Método** | Revisão estática de `src/`, configs e testes; `npm audit --omit=dev` |
-| **Alterações no código** | Nenhuma nesta fase de auditoria |
+| **Atualizado** | 29/11/2026 — encerramento da onda HIGH; **pausa** em novo hardening |
+
+---
+
+## Decisão de produto (29/11/2026)
+
+**Não avançar** com melhorias MEDIUM/LOW no servidor neste ciclo. Manter foco noutros temas (frontend / MVP).
+
+Este ficheiro e a secção [Backlog futuro](#backlog-futuro-medium--low) servem de referência para uma **onda 2 de hardening** quando for retomada.
 
 ---
 
@@ -13,13 +21,37 @@
 
 **Sem falha CRITICAL** evidente no desenho actual: isolamento de `companyId` via JWT, tokens públicos com hash SHA-256, sessões validadas em cada request, RBAC encadeado, rate limits nas rotas públicas.
 
-**Quatro temas HIGH** para hardening: brute-force em `/auth`, escalada ADMIN→OWNER, `trust proxy` + rate limit por IP, segredos de reset/verify fora da validação de boot.
+**Onda HIGH (H1–H4):** implementada e **mergeada em `develop`** (PRs #159–#162).
 
-**MVP:** aceitável com ressalvas de segurança operacional e hierarquia de utilizadores.
+**MVP:** aceitável; ressalvas MEDIUM documentadas abaixo para o futuro.
 
 ---
 
-## Pontos fortes
+## Estado do hardening HIGH (concluído em `develop`)
+
+| ID | Tema | PR | Entrega resumida |
+|----|------|-----|------------------|
+| H1 | Rate limit + lockout `/auth` | #159 | `auth-rate-limit.middleware.ts`, lockout 5×15min, `login-lockout.ts` |
+| H2 | Hierarquia ADMIN→OWNER | #160 | `canManageUser`; `UserService` update/activate/deactivate/delete |
+| H3 | Trust proxy + IP real | #161 | `TRUST_PROXY`, `resolveTrustProxy`, aviso em produção |
+| H4 | Segredos boot + register | #162 | `RESET_*` / `EMAIL_VERIFICATION_*` em `validateEnv`; register pós-commit |
+
+**Branches `security/*`:** podem ser apagadas local/remoto após sync com `develop` (código já integrado).
+
+---
+
+## Checklist operacional (deploy)
+
+| Item | Acção |
+|------|--------|
+| `RESET_PASSWORD_SECRET` / `EMAIL_VERIFICATION_SECRET` | Obrigatórios no boot (já no `.env` local do projecto) |
+| `TRUST_PROXY` | Em produção atrás de proxy: `TRUST_PROXY=1` (ou hops correctos) |
+| `APP_NODE_ENV` / `APP_PORT` | Usar nomes do código, não `NODE_ENV`/`PORT` do `.env.example` antigo |
+| Rate limits | Em memória — múltiplas instâncias não partilham contadores (ver backlog M4) |
+
+---
+
+## Pontos fortes (inalterados)
 
 | Área | Comportamento |
 |------|----------------|
@@ -28,72 +60,72 @@
 | Auth middleware | Utilizador activo, e-mail verificado, empresa operacional, CLIENT com `clientId` |
 | Público | Token 256 bits, só hash na BD; AES lembretes; 404 homogéneo; rate limits por rota |
 | Upload | Auth + permissão; 5 MB; magic bytes JPEG/PNG/WebP |
-| Erros 500 | Mensagem genérica ao cliente (excepção: Cloudinary — ver abaixo) |
-| Repositório | `.env` ignorado; sem credenciais hardcoded em `src/` (amostragem) |
 
 ---
 
-## Achados por severidade
+## Achados originais — HIGH (histórico)
 
-### CRITICAL
+| # | Tema | Estado em `develop` |
+|---|------|---------------------|
+| H1 | Brute-force login | ✅ |
+| H2 | ADMIN compromete OWNER | ✅ |
+| H3 | `trust proxy` | ✅ (activar env em prod) |
+| H4 | Segredos reset/verify no boot | ✅ |
 
-Nenhum confirmado.
+---
 
-### HIGH
+## Backlog futuro (MEDIUM / LOW)
 
-| # | Tema | Evidência / notas |
-|---|------|-------------------|
-| H1 | Sem rate limit nem lockout no login | `/auth/*` sem limiter; `incrementFailedLogin` / `lockUser` existem mas não são chamados |
-| H2 | ADMIN pode comprometer OWNER | `UserService.update` / activate / deactivate sem checar role do alvo |
-| H3 | `trust proxy` ausente | Rate limits públicos em `req.ip`; atrás de proxy todos partilham bucket |
-| H4 | Segredos reset/verify fora do boot | `REQUIRED_ENV_VARIABLES` incompleto; risco em `register` pós-commit |
+Prioridade sugerida quando retomar o servidor. **Uma branch por tema**; testes de rota onde indicado.
 
-### MEDIUM (resumo)
+### Prioridade 2 (MEDIUM — segurança / abuso)
 
-- Refresh sem rotação nem detecção de reuso
-- Reset de senha não revoga sessões; token em texto na BD
-- Enumeração (registo 409, timing login, verify-email na query → logs)
-- `express-mongo-sanitize` instalado mas comentado em `app.ts`
-- CORS default; rate limit só memória e só rotas públicas
-- Reserva pública sem CAPTCHA/confirmação de e-mail
-- Reuso de `Client` por e-mail em booking público
-- Cloudinary `replace` remove antes de upload
-- ADMIN pode editar CLIENT e mudar role
-- `.env.example` desalinhado (`APP_NODE_ENV`, segredos em falta)
+| ID sugerido | Tema | Notas | Ficheiros / área |
+|-------------|------|--------|------------------|
+| M1 | Rotação / reuso refresh token | Refresh sem invalidação de sessão roubada | `AuthService.refresh`, `Session` |
+| M2 | Reset password | Revogar sessões ao reset; token em hash na BD; TTL JWT vs doc | `AuthService.resetPassword`, `PasswordReset` |
+| M3 | CORS explícito | `FRONTEND_URL` + `credentials` em produção | `app.ts` |
+| M4 | Rate limit persistente | Redis já mencionado em config; multi-instância | `config/redis.ts`, limiters |
+| M5 | `mongoSanitize` | Instalado, comentado em `app.ts` | Activar ou validação equivalente |
+| M6 | Booking público | CAPTCHA ou confirmação de e-mail; anti-spam em `clientEmail` | `PublicAppointmentController`, `resolvePublicClient` |
+| M7 | Cloudinary `replace` | Upload novo antes de apagar antigo | `CloudinaryImageProvider.replace` |
+| M8 | Enumeração / logs | verify-email na query; timing login; redacção logs | `morgan`, `AuthService` |
 
-### LOW / INFO
+### Prioridade 3 (LOW / qualidade / testes)
 
-- JWT sem `algorithms` fixo; 403 vs 404 entre tenants; health público; logs locais com tokens antigos
-- Testes: bom em multi-tenant; fraco em rotas `/auth` e hierarquia ADMIN/OWNER
+| ID | Tema |
+|----|------|
+| L1 | JWT `algorithms: ['HS256']` fixo |
+| L2 | Testes E2E `/auth/*` (cookies, reset, lockout) |
+| L3 | Testes integração hierarquia em rotas HTTP |
+| L4 | Harmonizar 403 vs 404 entre módulos (info disclosure) |
+| L5 | `npm audit` + Dependabot no CI |
+| L6 | Validar aggregations `ReportRepository` / `DashboardRepository` (`companyId` em todos os `$match`) |
+
+---
+
+## MEDIUM (resumo da auditoria original — ainda relevante onde não coberto pelo HIGH)
+
+- Refresh sem rotação (M1)
+- Reset não revoga sessões; token em texto (M2)
+- CORS default (M3)
+- Rate limit só memória (M4)
+- Reserva pública / reuso client por e-mail (M6)
+- Cloudinary replace (M7)
+- `.env.example` — parcialmente melhorado em H3/H4; alinhar restantes chaves
 
 ---
 
 ## Dependências
 
-`npm audit --omit=dev` (29/11/2026): **0 vulnerabilidades** em dependências de produção.
-
-Recomendação: `npm audit` no CI, Dependabot; activar ou remover `express-mongo-sanitize`.
+`npm audit --omit=dev` (29/11/2026): **0 vulnerabilidades** em produção.
 
 ---
 
-## Prioridades de hardening
-
-1. Rate limit + lockout em `/auth/*` (usar `incrementFailedLogin` / `lockUser`).
-2. Hierarquia: ADMIN/MANAGER não alteram utilizadores de role igual ou superior; CLIENT fora de `UserService.update` indevido.
-3. Validar `RESET_PASSWORD_SECRET` e `EMAIL_VERIFICATION_SECRET` no boot; corrigir `register` + e-mail pós-commit.
-4. `trust proxy` e CORS conscientes no deploy.
-5. Revogar sessões em reset/troca de senha; hash do token de reset.
-6. Reativar `mongoSanitize` ou validação estrita.
-7. Mitigar abuso do booking público (Redis, confirmação de e-mail ou CAPTCHA).
-8. Testes E2E de auth e hierarquia.
-
----
-
-## Limitações
+## Limitações da auditoria
 
 - Sem pentest nem fuzzing.
-- Aggregations de reports/dashboard: confirmar manualmente `companyId` em todos os `$match`.
-- Produção (proxy, `.env`, Redis) não verificada nesta passagem.
+- Produção real (proxy, Redis, secrets) não validada end-to-end nesta passagem.
 
 ---
 
@@ -102,14 +134,13 @@ Recomendação: `npm audit` no CI, Dependabot; activar ou remover `express-mongo
 - [`schedulerpro-global-technical-audit.md`](../reports/schedulerpro-global-technical-audit.md)
 - [`company-management-backend-audit.md`](./company-management-backend-audit.md)
 - [`o7-appointment-write-scope-audit.md`](./o7-appointment-write-scope-audit.md)
+- Frontend pós-Wave 2: [`frontend-audit-quick-2026-11-28.md`](./frontend-audit-quick-2026-11-28.md), [`fe-wave-2-roadmap.md`](../tasks/fe-wave-2-roadmap.md)
 
 ---
 
-## Seguimento (pós-auditoria)
+## Como retomar (checklist rápido)
 
-| Branch | Item |
-|--------|------|
-| `security/auth-rate-limit-lockout` | H1 — rate limit + lockout em `/auth` |
-| `security/user-role-hierarchy` | H2 — `canManageUser` em update / activate / deactivate / delete |
-| `security/trust-proxy-rate-limit` | H3 — `TRUST_PROXY` + `app.set("trust proxy")` |
-| `security/auth-secrets-register` | H4 — segredos reset/verify no boot + register pós-commit |
+1. Ler secção [Backlog futuro](#backlog-futuro-medium--low) e escolher **M1–M3** se houver deploy multi-instância ou domínio cruzado.
+2. `git checkout develop` e confirmar PRs #159–#162 presentes.
+3. Nova branch `security/<tema>` por item; testes de rota para auth/booking.
+4. Actualizar esta data e tabela «Estado do hardening» ao fechar cada item.
