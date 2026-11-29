@@ -109,6 +109,7 @@ class AuthService {
     await this.validateCompany(dto.company.name);
 
     const session = await mongoose.startSession();
+    let transactionCommitted = false;
 
     try {
       session.startTransaction();
@@ -118,17 +119,20 @@ class AuthService {
       const user = await this.createOwner(dto, company, session);
 
       await session.commitTransaction();
+      transactionCommitted = true;
 
-      await this.sendWelcomeEmail(user, company);
+      await this.sendWelcomeEmail(user, company, dto.password);
 
-      return this.authenticateWithSession(user);
+      return await this.authenticateWithSession(user);
     } catch (error) {
       Logger.error("Erro ao registar usuário.", {
         name: dto.name,
         email: dto.email,
         company: dto.company.name,
       });
-      await session.abortTransaction();
+      if (!transactionCommitted) {
+        await session.abortTransaction();
+      }
       throw error;
     } finally {
       await session.endSession();
@@ -620,26 +624,28 @@ class AuthService {
   private async sendWelcomeEmail(
     user: UserDocument,
     company: CompanyDocument,
+    plainPassword?: string,
   ): Promise<void> {
-    const loginUrl = `${env.frontend.FRONTEND_URL}/login`;
-
-    const verificationToken = this.jwtProvider.generateEmailVerificationToken({
-      userId: user.id,
-      companyId: user.companyId.toString(),
-      role: user.role,
-      type: TokenType.EMAIL_VERIFICATION,
-    });
-
-    const verificationUrl = `${env.frontend.FRONTEND_URL}/verify-email?token=${verificationToken}`;
-
-    const html = welcomeTemplate({
-      name: user.name,
-      companyName: company.name,
-      loginUrl,
-      verificationUrl,
-    });
-
     try {
+      const loginUrl = `${env.frontend.FRONTEND_URL}/login`;
+
+      const verificationToken = this.jwtProvider.generateEmailVerificationToken({
+        userId: user.id,
+        companyId: user.companyId.toString(),
+        role: user.role,
+        type: TokenType.EMAIL_VERIFICATION,
+      });
+
+      const verificationUrl = `${env.frontend.FRONTEND_URL}/verify-email?token=${verificationToken}`;
+
+      const html = welcomeTemplate({
+        name: user.name,
+        companyName: company.name,
+        loginUrl,
+        verificationUrl,
+        ...(plainPassword ? { temporaryPassword: plainPassword } : {}),
+      });
+
       await this.resendProvider.send({
         to: user.email,
         subject: "Bem-vindo ao SchedulerPro",

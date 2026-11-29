@@ -122,6 +122,17 @@ describe("AuthService.register", () => {
     expect(session.endSession).toHaveBeenCalledOnce();
     expect(resendProvider.send).not.toHaveBeenCalled();
   });
+
+  it("não aborta transação após commit quando o welcome falha", async () => {
+    jwtProvider.generateEmailVerificationToken.mockImplementation(() => {
+      throw new Error("email secret missing");
+    });
+    await expect(AuthService.register(registerDto)).resolves.toMatchObject({
+      tokens: { accessToken: "access-token" },
+    });
+    expect(session.commitTransaction).toHaveBeenCalledOnce();
+    expect(session.abortTransaction).not.toHaveBeenCalled();
+  });
 });
 
 describe("AuthService.login e refresh", () => {
