@@ -18,6 +18,14 @@ function setTestEnv(name: string, value: string): void {
 setTestEnv("MONGO_URI", TEST_MONGO_URI);
 setTestEnv("JWT_SECRET", "vitest-jwt-secret-min-32-chars-schedulerpro");
 setTestEnv("REFRESH_SECRET", "vitest-refresh-secret-min-32-chars-scheduler");
+setTestEnv(
+  "RESET_PASSWORD_SECRET",
+  "vitest-reset-password-secret-min-32-chars",
+);
+setTestEnv(
+  "EMAIL_VERIFICATION_SECRET",
+  "vitest-email-verification-secret-min-32c",
+);
 
 setTestEnv(
   "PUBLIC_APPOINTMENT_TOKEN_ENCRYPTION_KEYS",
