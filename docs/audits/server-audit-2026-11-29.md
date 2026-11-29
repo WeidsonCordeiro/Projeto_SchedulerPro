@@ -109,4 +109,5 @@ Recomendação: `npm audit` no CI, Dependabot; activar ou remover `express-mongo
 
 | Branch | Item |
 |--------|------|
-| `security/auth-rate-limit-lockout` | H1 — rate limit + lockout em `/auth` (implementação em curso) |
+| `security/auth-rate-limit-lockout` | H1 — rate limit + lockout em `/auth` |
+| `security/user-role-hierarchy` | H2 — `canManageUser` em update / activate / deactivate / delete |

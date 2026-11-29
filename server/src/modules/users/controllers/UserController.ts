@@ -87,7 +87,11 @@ class UserController {
    * ==========================================================
    */
   public async delete(req: Request, res: Response) {
-    await UserService.delete(String(req.params.id), req.user!.companyId);
+    await UserService.delete(
+      String(req.params.id),
+      req.user!.companyId,
+      req.user!.role,
+    );
     return ResponseHandler.success(res, null, HttpMessages.USER_DEACTIVATED);
   }
 
@@ -99,7 +103,8 @@ class UserController {
   public async activate(req: Request, res: Response) {
     const user = await UserService.activate(
       String(req.params.id),
-      req.user!.companyId
+      req.user!.companyId,
+      req.user!.role,
     );
 
     return ResponseHandler.success(res, user, HttpMessages.USER_ACTIVATED);
@@ -113,7 +118,8 @@ class UserController {
   public async deactivate(req: Request, res: Response) {
     const user = await UserService.deactivate(
       String(req.params.id),
-      req.user!.companyId
+      req.user!.companyId,
+      req.user!.role,
     );
 
     return ResponseHandler.success(res, user, HttpMessages.USER_DEACTIVATED);
