@@ -28,11 +28,11 @@ function CompanyReadOnlyProfile({ company }: { company: Company }) {
           shape="rounded"
           alt=""
         />
-        <span className="fw-semibold">{company.name}</span>
+        <span className="fw-semibold text-capitalize">{company.name}</span>
       </div>
       <dl className="row mb-0">
         <dt className="col-sm-3">Nome</dt>
-        <dd className="col-sm-9">{company.name}</dd>
+        <dd className="col-sm-9 text-capitalize">{company.name}</dd>
         <dt className="col-sm-3">Timezone</dt>
         <dd className="col-sm-9">{company.timezone}</dd>
       </dl>
@@ -395,7 +395,7 @@ export default function CompanyPage() {
 
           {showDangerZone && (
             <div
-              className="card border-danger mt-4"
+              className="card border-danger mt-4 overflow-hidden"
               data-testid="company-danger-zone"
             >
               <div className="card-header bg-danger-subtle">
@@ -436,7 +436,7 @@ export default function CompanyPage() {
       >
         <p>
           Tem certeza que deseja eliminar a empresa{" "}
-          <strong>{company?.name}</strong>?
+          <strong className="text-capitalize">{company?.name}</strong>?
         </p>
         <p className="mb-0">
           A empresa será removida logicamente e deixará de estar disponível. O

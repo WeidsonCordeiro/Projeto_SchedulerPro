@@ -133,7 +133,7 @@ export default function CompanyForm({
         <input
           id="company-name"
           type="text"
-          className={`form-control ${fieldErrors.name ? "is-invalid" : ""}`}
+          className={`form-control text-capitalize ${fieldErrors.name ? "is-invalid" : ""}`}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />

@@ -372,6 +372,12 @@ button,
   white-space: nowrap;
 }
 
+/* CompanyPage — zona perigosa: fundo do header recortado ao border-radius do card. */
+[data-testid="company-danger-zone"] > .card-header {
+  border-top-left-radius: calc(var(--bs-card-border-radius) - var(--bs-card-border-width, 1px));
+  border-top-right-radius: calc(var(--bs-card-border-radius) - var(--bs-card-border-width, 1px));
+}
+
 /* CompanyPage — link público: alinhamento, acções simétricas e stack em mobile. */
 .company-public-booking-link {
   align-items: stretch;
