@@ -29,7 +29,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <nav className="navbar navbar-light flex-column align-items-stretch p-0">
       <div className="sidebar-context">
         <ImageAvatar image={company?.logo} name={workspaceName} kind="company" size="sm" shape="rounded" alt="" className="sidebar-context-avatar" />
-        <div className="text-truncate"><span className="sidebar-context-label">Espaço de trabalho</span><strong className="d-block text-truncate">{workspaceName}</strong></div>
+        <div className="text-truncate"><span className="sidebar-context-label">Espaço de trabalho</span><strong className="d-block text-truncate text-capitalize">{workspaceName}</strong></div>
       </div>
       {renderGroup("Visão geral", primaryItems)}
       {renderGroup("Operação", operationItems)}
