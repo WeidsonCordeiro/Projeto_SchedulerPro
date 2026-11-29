@@ -33,10 +33,23 @@ describe("UserRepository - autenticação e controle de acesso", () => {
   it.each([
     ["updateLastLogin", () => UserRepository.updateLastLogin(id), { lastLogin: expect.any(Date) }],
     ["resetFailedLogin", () => UserRepository.resetFailedLogin(id), { failedLoginAttempts: 0, lockUntil: null }],
-    ["incrementFailedLogin", () => UserRepository.incrementFailedLogin(id), { $inc: { failedLoginAttempts: 1 } }],
     ["lockUser", () => UserRepository.lockUser(id, new Date("2030-01-01")), { lockUntil: new Date("2030-01-01") }],
   ])("%s só atualiza usuário ativo", async (_name, operation, update) => {
     await operation();
     expect(user.findOneAndUpdate).toHaveBeenCalledWith(activeById, update);
+  });
+
+  it("incrementFailedLogin incrementa tentativas e devolve o total", async () => {
+  user.findOneAndUpdate.mockReturnValue({
+      select: vi.fn().mockResolvedValue({ failedLoginAttempts: 2 }),
+    });
+
+    await expect(UserRepository.incrementFailedLogin(id)).resolves.toBe(2);
+
+    expect(user.findOneAndUpdate).toHaveBeenCalledWith(
+      activeById,
+      { $inc: { failedLoginAttempts: 1 } },
+      { new: true },
+    );
   });
 });
