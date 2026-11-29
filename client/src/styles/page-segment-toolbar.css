@@ -1,0 +1,129 @@
+/* Barra segmentada partilhada (agenda, relatórios, etc.) */
+
+.calendar-toolbar {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-btn-action-gap);
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+}
+.calendar-toolbar-nav {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+}
+.calendar-toolbar-views {
+  flex: 0 0 auto;
+}
+.calendar-toolbar .btn,
+.calendar-toolbar-filters .btn {
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+  min-height: var(--sp-btn-sm-min-height);
+  padding-inline: var(--sp-btn-sm-padding-x);
+}
+/* Grupo Mês/Semana/Dia e período dos relatórios — mesma altura e uma linha. */
+.calendar-toolbar-views.btn-group .btn {
+  flex: 1 1 0;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  min-width: 0;
+  white-space: nowrap;
+}
+.calendar-toolbar-label,
+.calendar-toolbar-period {
+  flex: 1 1 auto;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.appointments-schedule-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: 1rem;
+}
+
+.appointments-schedule-toolbar .calendar-toolbar {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.reports-period-shell.appointments-schedule-toolbar:has(.reports-period-custom)
+  .calendar-toolbar {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.reports-period-shell .reports-period-custom {
+  align-items: flex-end;
+  background: #fff;
+  border: 1px solid var(--sp-border);
+  border-top: none;
+  border-radius: 0 0 var(--sp-radius) var(--sp-radius);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-btn-action-gap);
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .calendar-toolbar {
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+  }
+  .calendar-toolbar-label,
+  .calendar-toolbar-period {
+    flex: 1 1 0;
+    order: 0;
+  }
+  .calendar-toolbar-nav {
+    order: -1;
+  }
+  .calendar-toolbar-views {
+    order: 1;
+  }
+  .reports-period-shell .calendar-toolbar-period {
+    text-align: left;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .calendar-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    flex-wrap: wrap;
+  }
+  .calendar-toolbar-nav,
+  .calendar-toolbar-views,
+  .calendar-toolbar > * {
+    justify-content: center;
+  }
+  .calendar-toolbar-label,
+  .calendar-toolbar-period {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+  .calendar-toolbar .btn-group,
+  .calendar-toolbar-views.btn-group {
+    width: 100%;
+  }
+  .calendar-toolbar-views.btn-group .btn {
+    font-size: 0.72rem;
+    padding-inline: 0.35rem;
+  }
+}

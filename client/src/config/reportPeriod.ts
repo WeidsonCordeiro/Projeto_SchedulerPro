@@ -11,6 +11,14 @@ export const REPORT_PERIOD_LABELS: Record<ReportPeriodKey, string> = {
   custom: "Personalizado",
 };
 
+/** Rótulos curtos no grupo segmentado (mobile — alinhado à agenda: Mês, Semana…). */
+export const REPORT_PERIOD_SEGMENT_LABELS: Record<ReportPeriodKey, string> = {
+  today: "Hoje",
+  week: "Semana",
+  month: "Mês",
+  custom: "Outro",
+};
+
 export interface ReportRangeISO {
   startAt: string;
   endAt: string;
