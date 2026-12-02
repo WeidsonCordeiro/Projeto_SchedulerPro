@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { completeSessionLogout } from "../../app/completeSessionLogout";
 import companyApi from "../../api/endpoints/company.api";
 import { getApiError, getFriendlyErrorMessage } from "../../api/errors";
 import CompanyForm from "../../components/company/CompanyForm";
@@ -26,11 +28,11 @@ function CompanyReadOnlyProfile({ company }: { company: Company }) {
           shape="rounded"
           alt=""
         />
-        <span className="fw-semibold">{company.name}</span>
+        <span className="fw-semibold text-capitalize">{company.name}</span>
       </div>
       <dl className="row mb-0">
         <dt className="col-sm-3">Nome</dt>
-        <dd className="col-sm-9">{company.name}</dd>
+        <dd className="col-sm-9 text-capitalize">{company.name}</dd>
         <dt className="col-sm-3">Timezone</dt>
         <dd className="col-sm-9">{company.timezone}</dd>
       </dl>
@@ -38,10 +40,14 @@ function CompanyReadOnlyProfile({ company }: { company: Company }) {
   );
 }
 
+const COMPANY_DELETED_LOGIN_MESSAGE =
+  "Empresa eliminada com sucesso. A sua sessão foi encerrada.";
+
 export default function CompanyPage() {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const user = useAppSelector((state) => state.auth.user);
-  const { canView, canUpdate, canActivate, canDeactivate } =
+  const { canView, canUpdate, canActivate, canDeactivate, canDelete } =
     getCompanyAbilities(user?.role ?? null);
 
   const [company, setCompanyData] = useState<Company | null>(null);
@@ -55,6 +61,9 @@ export default function CompanyPage() {
   const [deactivateModalError, setDeactivateModalError] = useState<
     string | null
   >(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   useEffect(() => {
     if (!copyMessage) {
@@ -159,6 +168,46 @@ export default function CompanyPage() {
     }
   }
 
+  const showDangerZone = Boolean(company && canDelete && company.isActive);
+
+  function openDeleteModal() {
+    setDeleteModalError(null);
+    setDeleteModalOpen(true);
+  }
+
+  function closeDeleteModal() {
+    if (deleteLoading) {
+      return;
+    }
+    setDeleteModalOpen(false);
+    setDeleteModalError(null);
+  }
+
+  async function handleConfirmDelete() {
+    if (!company) {
+      return;
+    }
+
+    setDeleteModalError(null);
+    setDeleteLoading(true);
+    try {
+      const response = await companyApi.deleteCompany(company.id);
+      if (!response?.success) {
+        setDeleteModalError("Resposta inválida do servidor.");
+        return;
+      }
+
+      await completeSessionLogout(dispatch, navigate, {
+        loginState: { successMessage: COMPANY_DELETED_LOGIN_MESSAGE },
+      });
+    } catch (error) {
+      const failure = getApiError(error);
+      setDeleteModalError(getFriendlyErrorMessage(failure));
+    } finally {
+      setDeleteLoading(false);
+    }
+  }
+
   async function handleActivate() {
     if (!company) {
       return;
@@ -189,7 +238,7 @@ export default function CompanyPage() {
           <h1 className="h3 mb-0">Empresa</h1>
         </div>
         <div className="alert alert-warning" role="alert">
-          Você não tem permissão para acessar esta página.
+          Não tem permissão para aceder a esta página.
         </div>
       </section>
     );
@@ -231,7 +280,10 @@ export default function CompanyPage() {
                 <label className="form-label" htmlFor="public-booking-url">
                   Link público de agendamento
                 </label>
-                <div className="input-group company-public-booking-link">
+                <div
+                  className="input-group company-public-booking-link"
+                  data-testid="company-public-booking-link"
+                >
                   <input
                     id="public-booking-url"
                     className="form-control"
@@ -340,8 +392,57 @@ export default function CompanyPage() {
               )}
             </div>
           </div>
+
+          {showDangerZone && (
+            <div
+              className="card border-danger mt-4 overflow-hidden"
+              data-testid="company-danger-zone"
+            >
+              <div className="card-header bg-danger-subtle">
+                <h2 className="h5 mb-0 text-danger-emphasis">Zona perigosa</h2>
+              </div>
+              <div className="card-body">
+                <p className="text-muted">
+                  A eliminação é lógica: a empresa deixa de estar disponível no
+                  sistema, o agendamento público deixa de funcionar e a sua sessão
+                  será encerrada. Esta operação não pode ser revertida pela
+                  aplicação.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-outline-danger"
+                  onClick={openDeleteModal}
+                  disabled={deleteLoading || lifecycleLoading}
+                >
+                  Eliminar empresa
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
+
+      <DestructiveConfirmModal
+        isOpen={deleteModalOpen}
+        title="Eliminar empresa"
+        onClose={closeDeleteModal}
+        onConfirm={() => void handleConfirmDelete()}
+        isSubmitting={deleteLoading}
+        errorMessage={deleteModalError}
+        confirmLabel="Eliminar"
+        submittingLabel="Eliminando..."
+        focusCancelOnOpen
+        closeOnEscape
+      >
+        <p>
+          Tem certeza que deseja eliminar a empresa{" "}
+          <strong className="text-capitalize">{company?.name}</strong>?
+        </p>
+        <p className="mb-0">
+          A empresa será removida logicamente e deixará de estar disponível. O
+          acesso autenticado terminará e será redirecionado para o login.
+        </p>
+      </DestructiveConfirmModal>
 
       <DestructiveConfirmModal
         isOpen={deactivateModalOpen}

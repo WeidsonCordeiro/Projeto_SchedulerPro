@@ -7,6 +7,7 @@ import PortalAppointmentsPage from "./PortalAppointmentsPage";
 import appointmentsApi from "../../api/endpoints/appointments.api";
 import { httpError } from "../../test/http";
 import { clientUser } from "../../test/fixtures";
+import { futureAppointmentTimesUtc } from "../../test/dates";
 import authReducer from "../../store/slices/authSlice";
 import companyReducer from "../../store/slices/companySlice";
 
@@ -48,8 +49,7 @@ const futureAppointment = {
   clientId: "client1",
   serviceId: "svc1",
   employeeId: "emp1",
-  startAt: "2026-12-01T10:00:00.000Z",
-  endAt: "2026-12-01T10:30:00.000Z",
+  ...futureAppointmentTimesUtc(),
   status: "scheduled" as const,
   notes: null,
   createdAt: "2026-01-01T00:00:00.000Z",

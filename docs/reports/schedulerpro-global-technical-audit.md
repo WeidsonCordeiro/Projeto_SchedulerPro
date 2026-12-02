@@ -5,6 +5,8 @@
 **Estado:** **Fases A, B e C concluídas** — Fases D–H pendentes  
 **Linha de base do repositório:** ver secção 2.
 
+> **Contexto pós-E4.1:** Menções a expiração em `findAll` ou `expireOverdueScheduled` na listagem reflectem o comportamento **à data deste relatório**, não o estado actual. **Fonte actual:** [appointment-expiration-audit.md](../audits/appointment-expiration-audit.md) (secção Estado actual).
+
 ---
 
 ## 1. Objetivo e âmbito
@@ -60,7 +62,7 @@ Comparação com relatórios históricos: Stage 37 documentava **108** ficheiros
 | Timezone / contrato de datas API | `STAGE_35`–`STAGE_36_*` (várias partes) |
 | Preço histórico / status | `STAGE_33`, `STAGE_34` |
 | Booking público / tokens | `STAGE_31_*` |
-| Convites cliente | `STAGE_32_CLIENT_INVITE_REPORT.md`, `docs/stage-32.1-remover-dar-acesso.md` |
+| Convites cliente | `STAGE_32_CLIENT_INVITE_REPORT.md`, [`stage-32.1-remover-dar-acesso.md`](stage-32.1-remover-dar-acesso.md) |
 | Auditoria frontend Setmore | `stage-37-frontend-audit-setmore-comparison.md` |
 | Calendário unificado | `stage-51-7`, `stage-51-8` (+ validações 51.x.1) |
 

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearQueryCacheForTests } from "../../cache/queryCache";
 import ClientsPage from "./ClientsPage";
 import clientsApi from "../../api/endpoints/clients.api";
 import authReducer from "../../store/slices/authSlice";
@@ -72,8 +73,13 @@ function clientsMobile() {
   return within(screen.getByTestId("clients-list-mobile"));
 }
 
+function clientsTablet() {
+  return within(screen.getByTestId("clients-list-tablet"));
+}
+
 describe("ClientsPage", () => {
   beforeEach(() => {
+    clearQueryCacheForTests();
     vi.clearAllMocks();
   });
 
@@ -116,9 +122,9 @@ describe("ClientsPage", () => {
 
     renderPage(makeStore("EMPLOYEE"));
 
-    expect(await screen.findByText("Nenhum cliente cadastrado.")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum cliente registado.")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /cadastrar primeiro cliente/i }),
+      screen.queryByRole("button", { name: /registar primeiro cliente/i }),
     ).not.toBeInTheDocument();
   });
 
@@ -132,7 +138,7 @@ describe("ClientsPage", () => {
     renderPage(makeStore("MANAGER"));
 
     expect(
-      await screen.findByRole("button", { name: /cadastrar primeiro cliente/i }),
+      await screen.findByRole("button", { name: /registar primeiro cliente/i }),
     ).toBeInTheDocument();
   });
 
@@ -589,7 +595,7 @@ describe("ClientsPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("uses responsive wrappers for desktop table and mobile cards", async () => {
+  it("uses responsive wrappers for desktop table, tablet cards and mobile cards", async () => {
     vi.mocked(clientsApi.getClients).mockResolvedValue({
       success: true,
       message: "ok",
@@ -601,9 +607,71 @@ describe("ClientsPage", () => {
 
     expect(screen.getByTestId("clients-list-desktop")).toHaveClass(
       "d-none",
+      "d-xl-block",
+    );
+    expect(screen.getByTestId("clients-list-tablet")).toHaveClass(
+      "d-none",
       "d-md-block",
+      "d-xl-none",
     );
     expect(screen.getByTestId("clients-list-mobile")).toHaveClass("d-md-none");
+  });
+
+  describe("tablet entity cards", () => {
+    it("renders client details in tablet cards", async () => {
+      vi.mocked(clientsApi.getClients).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [makeClient()],
+      });
+
+      renderPage();
+      await findDesktopTable();
+
+      const tablet = clientsTablet();
+      expect(tablet.getByText("Ana Silva")).toBeInTheDocument();
+      expect(tablet.getByText("ana@example.com")).toBeInTheDocument();
+      expect(tablet.getByText("912345678")).toBeInTheDocument();
+      expect(tablet.getByText("Ativo")).toBeInTheDocument();
+    });
+
+    it("shows Convidar on tablet when invite is allowed", async () => {
+      vi.mocked(clientsApi.getClients).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [makeClient()],
+      });
+
+      renderPage(makeStore("OWNER"));
+      await findDesktopTable();
+
+      expect(
+        clientsTablet().getByRole("button", { name: /convidar/i }),
+      ).toBeInTheDocument();
+    });
+
+    it("hides tablet action footer for EMPLOYEE read-only", async () => {
+      vi.mocked(clientsApi.getClients).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [makeClient()],
+      });
+
+      renderPage(makeStore("EMPLOYEE"));
+      await findDesktopTable();
+
+      const tablet = clientsTablet();
+      expect(tablet.getByText("Ana Silva")).toBeInTheDocument();
+      expect(
+        tablet.queryByRole("button", { name: /editar/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        tablet.queryByRole("button", { name: /convidar/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        tablet.queryByRole("button", { name: /excluir/i }),
+      ).not.toBeInTheDocument();
+    });
   });
 
   describe("mobile entity cards", () => {

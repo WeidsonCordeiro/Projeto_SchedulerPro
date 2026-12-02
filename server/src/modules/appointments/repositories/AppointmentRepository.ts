@@ -33,6 +33,11 @@ export interface AppointmentListRange {
   endAt?: Date;
 }
 
+export interface AppointmentListScope {
+  clientId?: string | Types.ObjectId;
+  employeeId?: string | Types.ObjectId;
+}
+
 /**
  * Campos do documento usados na persistência dos lembretes.
  *
@@ -57,6 +62,30 @@ class AppointmentRepository {
       _id: id,
       deletedAt: null,
     });
+  }
+
+  /**
+   * Busca por ID restrita ao tenant e, opcionalmente, a cliente ou funcionário.
+   */
+  public async findByIdInCompany(
+    id: string | Types.ObjectId,
+    companyId: string | Types.ObjectId,
+    scope?: AppointmentListScope,
+  ): Promise<AppointmentDocument | null> {
+    const query: Record<string, unknown> = {
+      _id: id,
+      companyId,
+      deletedAt: null,
+    };
+
+    if (scope?.clientId) {
+      query.clientId = scope.clientId;
+    }
+    if (scope?.employeeId) {
+      query.employeeId = scope.employeeId;
+    }
+
+    return Appointment.findOne(query);
   }
 
   /**
@@ -96,15 +125,18 @@ class AppointmentRepository {
   public async findByCompanyId(
     companyId: string | Types.ObjectId,
     range?: AppointmentListRange,
-    clientId?: string | Types.ObjectId,
+    scope?: AppointmentListScope,
   ): Promise<AppointmentDocument[]> {
     const query: Record<string, unknown> = {
       companyId,
       deletedAt: null,
     };
 
-    if (clientId) {
-      query.clientId = clientId;
+    if (scope?.clientId) {
+      query.clientId = scope.clientId;
+    }
+    if (scope?.employeeId) {
+      query.employeeId = scope.employeeId;
     }
 
     if (range?.startAt) {
@@ -158,6 +190,36 @@ class AppointmentRepository {
   }
 
   /**
+   * Atualização com filtro de tenant e escopo opcional (defesa em profundidade).
+   */
+  public async updateInCompany(
+    id: string | Types.ObjectId,
+    companyId: string | Types.ObjectId,
+    data: UpdateAppointmentData,
+    scope?: AppointmentListScope,
+    options?: RepositorySessionOptions,
+  ): Promise<AppointmentDocument | null> {
+    const filter: Record<string, unknown> = {
+      _id: id,
+      companyId,
+      deletedAt: null,
+    };
+
+    if (scope?.clientId) {
+      filter.clientId = scope.clientId;
+    }
+    if (scope?.employeeId) {
+      filter.employeeId = scope.employeeId;
+    }
+
+    return Appointment.findOneAndUpdate(filter, data, {
+      new: true,
+      runValidators: true,
+      session: options?.session,
+    });
+  }
+
+  /**
 
 * ==========================================================
 * Atualiza o status de um agendamento.
@@ -175,6 +237,34 @@ class AppointmentRepository {
         runValidators: true,
       },
     );
+  }
+
+  /**
+   * Atualização de status com filtro de tenant e escopo opcional.
+   */
+  public async updateStatusInCompany(
+    id: string | Types.ObjectId,
+    companyId: string | Types.ObjectId,
+    status: AppointmentStatus,
+    scope?: AppointmentListScope,
+  ): Promise<AppointmentDocument | null> {
+    const filter: Record<string, unknown> = {
+      _id: id,
+      companyId,
+      deletedAt: null,
+    };
+
+    if (scope?.clientId) {
+      filter.clientId = scope.clientId;
+    }
+    if (scope?.employeeId) {
+      filter.employeeId = scope.employeeId;
+    }
+
+    return Appointment.findOneAndUpdate(filter, { status }, {
+      new: true,
+      runValidators: true,
+    });
   }
 
   /**
@@ -434,6 +524,34 @@ class AppointmentRepository {
    * (confirmed, completed, cancelled, no-show) permanecem.
    * ==========================================================
    */
+  /**
+   * Verifica se a empresa possui agendamentos em aberto que impedem
+   * o soft delete (SCHEDULED/CONFIRMED com endAt > now).
+   */
+  public async hasOpenAppointmentsForCompany(
+    companyId: string | Types.ObjectId,
+    now: Date,
+    options?: RepositorySessionOptions,
+  ): Promise<boolean> {
+    const query = {
+      companyId,
+      deletedAt: null,
+      status: {
+        $in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED],
+      },
+      endAt: { $gt: now },
+    };
+
+    let existsQuery = Appointment.exists(query);
+
+    if (options?.session) {
+      existsQuery = existsQuery.session(options.session);
+    }
+
+    const result = await existsQuery;
+    return result !== null;
+  }
+
   public async cancelOverdueScheduled(
     companyId: string | Types.ObjectId,
     now: Date,

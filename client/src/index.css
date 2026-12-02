@@ -181,6 +181,82 @@ button,
   overflow: hidden;
 }
 
+/* Listagens de entidades — cards compactos tablet (768px–1199.98px) */
+.entity-list-tablet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.entity-list-tablet .entity-tablet-card {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.entity-list-tablet .entity-tablet-card-head {
+  align-items: flex-start;
+  display: flex;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.entity-list-tablet .entity-tablet-card-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.entity-list-tablet .entity-tablet-card-title-row {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  justify-content: space-between;
+  margin-bottom: 0.35rem;
+  min-width: 0;
+}
+
+.entity-list-tablet .entity-tablet-card-title-text {
+  min-width: 0;
+}
+
+.entity-list-tablet .entity-tablet-card-name,
+.entity-list-tablet .entity-tablet-service-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entity-list-tablet .entity-tablet-card-email,
+.entity-list-tablet .entity-tablet-card-phone,
+.entity-list-tablet .entity-tablet-service-description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.entity-list-tablet .entity-tablet-card-meta {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+  min-width: 0;
+}
+
+.entity-list-tablet .entity-tablet-service-meta-row {
+  min-width: 0;
+}
+
+.entity-list-tablet .entity-tablet-service-meta-row .col-sm-6 {
+  min-width: 0;
+}
+
+.entity-list-tablet .table-actions {
+  justify-content: flex-end;
+  max-width: 100%;
+  width: 100%;
+}
+
 .badge {
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -294,6 +370,12 @@ button,
   justify-content: center;
   min-height: var(--sp-btn-sm-min-height);
   white-space: nowrap;
+}
+
+/* CompanyPage — zona perigosa: fundo do header recortado ao border-radius do card. */
+[data-testid="company-danger-zone"] > .card-header {
+  border-top-left-radius: calc(var(--bs-card-border-radius) - var(--bs-card-border-width, 1px));
+  border-top-right-radius: calc(var(--bs-card-border-radius) - var(--bs-card-border-width, 1px));
 }
 
 /* CompanyPage — link público: alinhamento, acções simétricas e stack em mobile. */
@@ -932,92 +1014,6 @@ button,
   margin-bottom: 1.25rem;
 }
 
-/* =========================================================
-   Página pública do agendamento (/agendar/:token)
-   ========================================================= */
-/* Resumo do agendamento: rótulo em cima, valor em baixo. Empilhado por
-   omissão (a coluna mais estreita é a do telemóvel) e lado a lado a partir
-   de 480px, onde há largura para os dois. */
-.public-summary {
-  display: grid;
-  gap: 0;
-  margin: 0;
-}
-.public-summary-row {
-  border-bottom: 1px solid var(--sp-border);
-  display: grid;
-  gap: 0.15rem 1rem;
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0.85rem 0;
-}
-.public-summary-row:first-child {
-  padding-top: 0;
-}
-.public-summary-row:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-.public-summary dt {
-  color: var(--sp-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.public-summary dd {
-  color: var(--sp-ink);
-  font-size: 1rem;
-  font-weight: 600;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-/* Versão compacta, dentro do modal de confirmação. */
-.public-summary-compact .public-summary-row {
-  padding: 0.5rem 0;
-}
-.public-summary-compact dd {
-  font-size: 0.92rem;
-}
-/* Ações da página: pilha em ecrãs estreitos (alvos de toque comfortable) e
-   linha a partir de 480px. */
-.public-appointment-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  margin-top: 1.25rem;
-}
-.public-form-note {
-  background: #f7f9ff;
-  border: 1px solid var(--sp-border);
-  border-radius: 0.7rem;
-  color: var(--sp-muted);
-  font-size: 0.82rem;
-  margin: 0 0 1rem;
-  padding: 0.7rem 0.85rem;
-}
-@media (min-width: 480px) {
-  .public-summary-row {
-    align-items: baseline;
-    grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr);
-  }
-  .public-summary-row:first-child,
-  .public-summary-row:last-child {
-    padding: 0.85rem 0;
-  }
-  .public-summary-row:first-child {
-    padding-top: 0;
-  }
-  .public-summary-row:last-child {
-    padding-bottom: 0;
-  }
-  .public-appointment-actions {
-    flex-direction: row;
-  }
-  .public-appointment-actions > * {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-}
 .portal-shell-note {
   background: #edf2ff;
   border-radius: 0.8rem;
@@ -1054,6 +1050,9 @@ button,
 .dashboard-kpis .dashboard-kpi:nth-child(3) {
   border-top-color: #168c72;
 }
+.dashboard-kpis .dashboard-kpi-accent-clients {
+  border-top-color: #4b6cbf;
+}
 .dashboard-kpis .dashboard-kpi .card-body {
   padding: 1.1rem;
 }
@@ -1066,6 +1065,19 @@ button,
   color: var(--sp-ink);
   font-size: 1.65rem !important;
   font-weight: 800;
+}
+.dashboard-status-distribution {
+  border: 0;
+  box-shadow: none;
+  margin-top: 1rem;
+}
+.dashboard-status-distribution-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.dashboard-status-distribution-progress {
+  height: 0.6rem;
 }
 .dashboard-agenda-grid {
   display: flex;
@@ -1110,13 +1122,161 @@ button,
 
 .dashboard-table {
   width: 100%;
-  table-layout: fixed;
+}
+
+@media (min-width: 1200px) {
+  .dashboard-agenda-card .dashboard-table {
+    table-layout: fixed;
+  }
 }
 
 .status-badge-80 {
   min-width: 80px;
   text-align: center;
 }
+
+/* Dashboard agenda — tablet: evitar clipping e colunas cortadas (768px–1199px) */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .dashboard-agenda-card {
+    overflow: visible;
+  }
+  .dashboard-agenda-card .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dashboard-agenda-card .dashboard-table {
+    table-layout: auto;
+    width: 100%;
+    min-width: max(100%, 40rem);
+  }
+  .dashboard-agenda-card .dashboard-table th,
+  .dashboard-agenda-card .dashboard-table td {
+    min-width: 0;
+  }
+  .dashboard-agenda-card .dashboard-table td:nth-child(3),
+  .dashboard-agenda-card .dashboard-table td:nth-child(4),
+  .dashboard-agenda-card .dashboard-table td:nth-child(5) {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .dashboard-agenda-card .dashboard-table th:last-child,
+  .dashboard-agenda-card .dashboard-table td:last-child {
+    min-width: 5.75rem;
+    white-space: nowrap;
+    width: 1%;
+  }
+  .dashboard-agenda-card .status-badge-80 {
+    display: inline-block;
+    min-width: 80px;
+    white-space: nowrap;
+  }
+}
+
+.dashboard-appointment-mobile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: min(50vh, 28rem);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.25rem;
+}
+
+.dashboard-appointment-mobile-item {
+  border: 1px solid var(--sp-border);
+  border-radius: 0.65rem;
+  overflow: hidden;
+}
+
+.dashboard-appointment-mobile-row {
+  align-items: center;
+  background: var(--sp-surface);
+  border: 0;
+  color: inherit;
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0.55rem 0.65rem;
+  text-align: left;
+  width: 100%;
+}
+
+.dashboard-appointment-mobile-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sp-primary);
+  outline: none;
+}
+
+.dashboard-appointment-mobile-primary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.dashboard-appointment-mobile-time {
+  color: var(--sp-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dashboard-appointment-mobile-client {
+  font-size: 0.88rem;
+  font-weight: 650;
+  line-height: 1.3;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.dashboard-appointment-mobile-meta {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.35rem;
+}
+
+.dashboard-appointment-mobile-row .badge {
+  font-size: 0.68rem;
+  padding: 0.35em 0.5em;
+  white-space: nowrap;
+}
+
+.dashboard-appointment-mobile-chevron {
+  color: var(--sp-muted);
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.dashboard-appointment-mobile-panel {
+  background: #fbfcff;
+  border-top: 1px solid var(--sp-border);
+  padding: 0.55rem 0.65rem 0.65rem;
+}
+
+.dashboard-appointment-mobile-panel dl {
+  display: grid;
+  gap: 0.35rem 0.75rem;
+  grid-template-columns: auto 1fr;
+  margin: 0;
+}
+
+.dashboard-appointment-mobile-panel dt {
+  color: var(--sp-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.dashboard-appointment-mobile-panel dd {
+  font-size: 0.85rem;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 
 @media (max-width: 991.98px) {
   .app-sidebar {
@@ -1239,6 +1399,31 @@ button,
     border-radius: 0.6rem;
     margin-left: 0;
   }
+  .dashboard-kpis {
+    --bs-gutter-x: 0.5rem;
+    --bs-gutter-y: 0.5rem;
+  }
+  .dashboard-kpis > .col-12:not(:only-child) {
+    flex: 0 0 auto;
+    width: 50%;
+  }
+  .dashboard-kpis .dashboard-kpi {
+    border-top-width: 2px;
+  }
+  .dashboard-kpis .dashboard-kpi .card-body {
+    padding: 0.55rem 0.65rem;
+  }
+  .dashboard-kpis .dashboard-kpi .card-title {
+    font-size: 0.68rem;
+    margin-bottom: 0.15rem !important;
+  }
+  .dashboard-kpis .dashboard-kpi .card-text {
+    font-size: 1.2rem !important;
+    line-height: 1.2;
+  }
+  .dashboard-kpis .dashboard-kpi .bi.fs-4 {
+    font-size: 1.15rem !important;
+  }
   .company-public-booking-link {
     flex-wrap: wrap;
     gap: var(--sp-btn-action-gap);
@@ -1357,6 +1542,10 @@ button,
      vez de forçar deslocamento horizontal. */
   .table-responsive.table-compact .table {
     min-width: 0;
+  }
+  .reports-page .reports-clients-recurring-card-header {
+    align-items: flex-start !important;
+    flex-direction: column;
   }
   /* Modais: margem lateral garantida e largura limitada à área útil. */
   .modal {
@@ -1565,425 +1754,36 @@ button,
   }
 }
 
-/* =========================================================
-   Seleção de funcionário (cartões com avatar)
-   ========================================================= */
-/* `min()` no mínimo da coluna evita transbordo em ecrãs muito estreitos:
-   abaixo de 13rem a coluna passa a ocupar a largura disponível. */
-.employee-picker {
-  display: grid;
-  gap: 0.6rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
-}
 
-.employee-option {
-  align-items: center;
-  background: var(--sp-surface);
-  border: 1px solid var(--sp-border);
-  border-radius: var(--sp-radius);
-  color: var(--sp-ink);
-  cursor: pointer;
-  display: flex;
-  gap: 0.7rem;
-  min-height: 4rem;
-  padding: 0.6rem 0.75rem;
-  position: relative;
-  text-align: left;
-  width: 100%;
-}
 
-.employee-option:hover:not(:disabled) {
-  background: #f7f9ff;
-  border-color: #c3cff5;
-}
-
-.employee-option:focus-visible {
-  border-color: var(--sp-primary);
-  box-shadow: 0 0 0 0.2rem rgba(49, 87, 213, 0.25);
-  outline: 2px solid transparent;
-}
-
-.employee-option:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
-/* O estado selecionado não depende só da cor: o cartão ganha uma borda
-  espessa, um fundo distinto e o selo "✓" no canto. */
-.employee-option.is-selected {
-  background: #eef2ff;
-  border-color: var(--sp-primary);
-  border-width: 2px;
-  box-shadow: 0 0 0 1px var(--sp-primary);
-  font-weight: 600;
-  padding: calc(0.6rem - 1px) calc(0.75rem - 1px);
-}
-
-.employee-option-check {
-  align-items: center;
-  background: var(--sp-primary);
-  border-radius: 50%;
-  color: #fff;
-  display: inline-flex;
-  flex: 0 0 auto;
-  font-size: 0.7rem;
-  height: 1.25rem;
-  justify-content: center;
-  margin-left: auto;
-  width: 1.25rem;
-}
-
-.employee-option-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.employee-option-name {
-  color: var(--sp-ink);
-  overflow-wrap: anywhere;
-}
-
-.employee-option-hint {
-  color: var(--sp-muted);
-  font-size: 0.78rem;
-  font-weight: 400;
-}
-
-.employee-picker.is-invalid {
-  border-radius: var(--sp-radius);
-  box-shadow: 0 0 0 1px #d92d20;
-}
-
-/* ================================================================== */
-/* Marcação pública (Parte 5)                                          */
-/* ================================================================== */
-
-/**
- * O fluxo público tem mais conteúdo por ecrã do que a página de gestão de um
- * agendamento (uma escolha, cinco etapas), por isso o contentor é mais largo.
- * Afeta APENAS esta página — a largura padrão de 34rem das restantes páginas
- * públicas não muda.
- */
-.public-booking {
-  width: min(100%, 44rem);
-}
-
-/* --- Etapas ------------------------------------------------------- */
-
-.booking-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  list-style: none;
-  margin: 0 0 1.5rem;
-  padding: 0;
-}
-
-.booking-step {
-  align-items: center;
-  background: var(--sp-surface);
-  border: 1px solid var(--sp-border);
-  border-radius: 999px;
-  color: var(--sp-muted);
-  display: flex;
-  font-size: 0.78rem;
-  gap: 0.4rem;
-  padding: 0.3rem 0.7rem 0.3rem 0.3rem;
-}
-
-/**
- * Concluídas ficam com o número tapado por um disco sólido: dá para ler "já
- * passei por aqui" sem depender só da cor, o que também ajuda quem não
- * distingue o verde do cinzento.
- */
-.booking-step.is-done {
-  background: var(--sp-primary);
-  border-color: var(--sp-primary);
-  color: #fff;
-}
-
-.booking-step.is-current {
-  background: var(--sp-primary);
-  border-color: var(--sp-primary);
-  color: #fff;
-  font-weight: 700;
-}
-
-.booking-step-number {
-  align-items: center;
-  background: rgba(255, 255, 255, 0.25);
-  border-radius: 999px;
-  display: inline-flex;
-  font-size: 0.7rem;
-  font-weight: 700;
-  height: 1.35rem;
-  justify-content: center;
-  width: 1.35rem;
-}
-
-.booking-step:not(.is-current):not(.is-done) .booking-step-number {
-  background: var(--sp-border);
-  color: var(--sp-ink);
-}
-
-.booking-step.is-current .booking-step-number,
-.booking-step.is-done .booking-step-number {
-  background: #fff;
-  color: var(--sp-primary);
-}
-
-@media (max-width: 430px) {
-  /* Em 390px as cinco etapas cabem, mas cada uma tem de ficar com o número
-     visível — esconder o rótulo seria perder a informação de onde se está. */
-  .booking-step {
-    font-size: 0.72rem;
-    padding-right: 0.55rem;
-  }
-}
-
-/* --- Título da etapa ---------------------------------------------- */
-
-.booking-stage-title {
-  font-size: 1.25rem;
-  margin: 0 0 1rem;
-}
-
-/**
- * O título recebe foco quando a etapa muda (ver `PublicBookingPage`). Sem
- * `outline: none` o anel de foco apareceria em torno de um texto grande e
- * distorcia o ecrã; com `outline: none` some o indicador. `:focus-visible`
- * devolve-o apenas na navegação por teclado, que é quem dele precisa.
- */
-.booking-stage-title:focus {
-  outline: none;
-}
-
-.booking-stage-title:focus-visible {
-  outline: 2px solid var(--sp-primary);
-  outline-offset: 4px;
-}
-
-/* --- Escolha de serviço / profissional ----------------------------- */
-
-.booking-choice-group {
-  border: 0;
-  margin: 0 0 1.5rem;
-  padding: 0;
-}
-
-.booking-legend {
-  font-size: 0.95rem;
-  font-weight: 650;
-  margin-bottom: 0.75rem;
-}
-
-.booking-cards {
-  display: grid;
-  gap: 0.6rem;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-}
-
-.booking-cards-people {
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-}
-
-.booking-card {
-  position: relative;
-}
-
-.booking-card:hover {
-  border-color: var(--sp-primary);
-}
-
-/**
- * O input fica no DOM, focável e operável por teclado — só deixa de ser
- * visível. Esconder com `display: none` tiraria-o da navegação por teclado e
- * do leitor de ecrã, que é exatamente o que os radios existem para evitar.
- */
-.booking-card-input {
-  height: 1px;
-  opacity: 0;
+.skip-link {
   position: absolute;
-  width: 1px;
-}
-
-.booking-card-label {
+  left: -9999px;
+  top: 0;
+  z-index: 2000;
+  padding: 0.75rem 1rem;
   background: var(--sp-surface);
+  color: var(--sp-ink);
   border: 1px solid var(--sp-border);
   border-radius: var(--sp-radius);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  height: 100%;
-  padding: 0.85rem;
+  box-shadow: var(--sp-shadow);
+  text-decoration: none;
 }
 
-.booking-card.is-selected .booking-card-label {
-  border-color: var(--sp-primary);
-  box-shadow: 0 0 0 1px var(--sp-primary);
-}
-
-/* `:focus-within` no cartão, e não `:focus` no input: o input é invisível, e
-   um contorno desenhado nele (1px, opacidade 0) não se veria. */
-.booking-card:focus-within .booking-card-label {
-  border-color: var(--sp-primary);
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
   outline: 2px solid var(--sp-primary);
   outline-offset: 2px;
 }
 
-.booking-card-title {
-  color: var(--sp-ink);
-  font-weight: 650;
-}
-
-.booking-card-description {
-  color: var(--sp-muted);
-  font-size: 0.85rem;
-}
-
-.booking-card-meta {
-  color: var(--sp-muted);
-  display: flex;
-  font-size: 0.8rem;
-  gap: 0.75rem;
-  margin-top: auto;
-}
-
-.booking-cards-people .booking-card-label {
-  align-items: center;
-  text-align: center;
-}
-
-/* --- Data e horários ---------------------------------------------- */
-
-.booking-section {
-  margin-bottom: 1.5rem;
-}
-
-.booking-section-title {
-  font-size: 1.05rem;
-  margin-bottom: 0.75rem;
-}
-
-.booking-field {
-  margin-bottom: 1rem;
-}
-
-.booking-slots {
-  margin: 1rem 0 1.25rem;
-}
-
-.booking-slots-title {
-  font-size: 0.85rem;
-  font-weight: 650;
-  margin-bottom: 0.5rem;
-}
-
-.booking-slots-grid {
-  display: grid;
-  gap: 0.5rem;
-  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
-}
-
-.booking-slot {
-  background: var(--sp-surface);
-  border: 1px solid var(--sp-border);
-  border-radius: var(--sp-radius);
-  color: var(--sp-ink);
-  font-weight: 650;
-  padding: 0.6rem 0.5rem;
-}
-
-.booking-slot:hover {
-  border-color: var(--sp-primary);
-  color: var(--sp-primary);
-}
-
-.booking-slot.is-selected {
-  background: var(--sp-primary);
-  border-color: var(--sp-primary);
-  color: #fff;
-}
-
-/* --- Formulário e revisão ------------------------------------------ */
-
-.booking-form {
-  margin: 0;
-}
-
-.booking-back {
-  margin-top: 1rem;
-}
-
-.booking-review-list {
-  background: var(--sp-surface);
-  border: 1px solid var(--sp-border);
-  border-radius: var(--sp-radius);
-  display: grid;
-  gap: 0.35rem 1rem;
-  grid-template-columns: minmax(6rem, auto) 1fr;
-  margin: 0 0 1.25rem;
-  padding: 1rem;
-}
-
-.booking-review-list dt {
-  color: var(--sp-muted);
-  font-size: 0.8rem;
-  font-weight: 650;
-}
-
-.booking-review-list dd {
-  color: var(--sp-ink);
-  margin: 0;
-}
-
-.booking-review-meta {
-  color: var(--sp-muted);
-  font-size: 0.85rem;
-}
-
-.booking-review-person {
-  align-items: center;
-  display: flex;
-  gap: 0.5rem;
-}
-
-@media (max-width: 430px) {
-  /* Numa coluna o par rótulo/valor continua legível; numa linha, "Data e
-     hora" roubaria a largura do valor em ecrãs de 390px. */
-  .booking-review-list {
-    gap: 0.15rem;
-    grid-template-columns: 1fr;
-  }
-
-  .booking-review-list dt {
-    margin-top: 0.4rem;
-  }
-}
-
-/* --- Confirmação --------------------------------------------------- */
-
-.booking-manage {
-  background: var(--sp-surface);
-  border: 1px solid var(--sp-border);
-  border-radius: var(--sp-radius);
-  margin-bottom: 1rem;
-  padding: 1rem;
-}
-
-.booking-manage-hint {
-  font-size: 0.85rem;
-}
-
-.booking-manage-link {
-  overflow-wrap: anywhere;
-  width: 100%;
-}
-
-@media (min-width: 576px) {
-  .booking-manage-link {
-    width: auto;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -17,11 +17,24 @@ import { Request, Response } from "express";
 import AppointmentService from "../services/AppointmentService";
 import { HttpMessages } from "../../../constants/http-messages";
 import { HttpStatus } from "../../../constants/http-status";
-import { Role } from "../../../constants/roles";
+import {
+  resolveAppointmentReadScope,
+  type SessionUserForReadScope,
+} from "../utils/appointment-read-scope";
 import { ResponseHandler } from "../../../utils/response";
 
 class AppointmentController {
   private readonly appointmentService = AppointmentService;
+
+  private sessionUser(req: Request): SessionUserForReadScope {
+    const user = req.user!;
+    return {
+      userId: user.userId,
+      companyId: user.companyId,
+      role: user.role,
+      ...(user.clientId ? { clientId: user.clientId } : {}),
+    };
+  }
   /**
 
 * ==========================================================
@@ -51,8 +64,7 @@ class AppointmentController {
   */
   public findAll = async (req: Request, res: Response) => {
     const companyId = req.user!.companyId;
-    const clientScope =
-      req.user!.role === Role.CLIENT ? req.user!.clientId : undefined;
+    const readScope = resolveAppointmentReadScope(req.user!);
 
     const { startAt, endAt } = req.query as Record<string, string | undefined>;
     const filter: { startAt?: Date; endAt?: Date } = {};
@@ -67,7 +79,7 @@ class AppointmentController {
     const appointments = await this.appointmentService.findAll(
       companyId,
       filter,
-      clientScope,
+      readScope,
     );
 
     return ResponseHandler.success(
@@ -130,13 +142,12 @@ class AppointmentController {
   */
   public findById = async (req: Request, res: Response) => {
     const companyId = req.user!.companyId;
-    const clientScope =
-      req.user!.role === Role.CLIENT ? req.user!.clientId : undefined;
+    const readScope = resolveAppointmentReadScope(req.user!);
 
     const appointment = await this.appointmentService.findById(
       req.params.id as string,
       companyId,
-      clientScope,
+      readScope,
     );
 
     return ResponseHandler.success(
@@ -160,6 +171,7 @@ class AppointmentController {
       req.params.id as string,
       req.body,
       companyId,
+      this.sessionUser(req),
     );
 
     return ResponseHandler.success(
@@ -182,6 +194,7 @@ class AppointmentController {
     const appointment = await this.appointmentService.confirm(
       req.params.id as string,
       companyId,
+      this.sessionUser(req),
     );
 
     return ResponseHandler.success(
@@ -204,6 +217,7 @@ class AppointmentController {
     const appointment = await this.appointmentService.complete(
       req.params.id as string,
       companyId,
+      this.sessionUser(req),
     );
 
     return ResponseHandler.success(
@@ -226,6 +240,7 @@ class AppointmentController {
     const appointment = await this.appointmentService.cancel(
       req.params.id as string,
       companyId,
+      this.sessionUser(req),
     );
 
     return ResponseHandler.success(
@@ -248,6 +263,7 @@ class AppointmentController {
     const appointment = await this.appointmentService.markAsNoShow(
       req.params.id as string,
       companyId,
+      this.sessionUser(req),
     );
 
     return ResponseHandler.success(
@@ -269,7 +285,11 @@ class AppointmentController {
   public delete = async (req: Request, res: Response) => {
     const companyId = req.user!.companyId;
 
-    await this.appointmentService.delete(req.params.id as string, companyId);
+    await this.appointmentService.delete(
+      req.params.id as string,
+      companyId,
+      this.sessionUser(req),
+    );
 
     return ResponseHandler.success(
       res,

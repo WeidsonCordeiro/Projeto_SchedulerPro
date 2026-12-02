@@ -14,6 +14,18 @@
 import { Types, ClientSession } from "mongoose";
 
 import AppointmentRepository from "../repositories/AppointmentRepository";
+import {
+  type AppointmentReadScope,
+  type AppointmentListScope,
+  toAppointmentListScope,
+  type SessionUserForReadScope,
+} from "../utils/appointment-read-scope";
+import {
+  assertEmployeePatchAllowed,
+  isEmployeeRole,
+  listScopeForWriteUser,
+  loadAppointmentForStaffWrite,
+} from "../utils/appointment-write-access";
 import { withBookingTransaction } from "./appointment-booking-transaction";
 import AppointmentMapper from "../mappers/AppointmentMapper";
 import PublicAppointmentMapper from "../mappers/PublicAppointmentMapper";
@@ -39,6 +51,7 @@ import { HttpStatus } from "../../../constants/http-status";
 import Logger from "../../../providers/logger/Logger";
 
 import { AppointmentStatus } from "../../../constants/appointment-status";
+import { ErrorCode } from "../../../constants/error-codes";
 import AvailabilityService from "../../availability/services/AvailabilityService";
 import PublicBookingEligibility from "../../public-booking/services/PublicBookingEligibility";
 import NotificationDispatcher from "../../notifications/services/NotificationDispatcher";
@@ -158,6 +171,44 @@ class AppointmentService {
    */
 
   /**
+   * Garante, dentro da transação de reserva, que a empresa existe
+   * e está ativa para receber agendamentos.
+   */
+  private async assertCompanyBookableForBooking(
+    companyId: string,
+    session: ClientSession,
+  ): Promise<void> {
+    const company = await CompanyRepository.touchBookingSerialization(
+      companyId,
+      session,
+    );
+
+    if (!company) {
+      throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
+    }
+
+    if (!company.isActive) {
+      throw new AppError(HttpMessages.COMPANY_INACTIVE, HttpStatus.BAD_REQUEST);
+    }
+  }
+
+  /**
+   * Confirma o estado actual da empresa fora do snapshot da transação
+   * de reserva (leitura majority) imediatamente antes da persistência.
+   */
+  private async assertCompanyLiveForBooking(companyId: string): Promise<void> {
+    const company = await CompanyRepository.findById(companyId);
+
+    if (!company) {
+      throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
+    }
+
+    if (!company.isActive) {
+      throw new AppError(HttpMessages.COMPANY_INACTIVE, HttpStatus.BAD_REQUEST);
+    }
+  }
+
+  /**
    * Disponibilidade semanal e exceções — fora de transacções de
    * reserva (fail-fast antes do protocolo transacional).
    */
@@ -192,8 +243,11 @@ class AppointmentService {
       priceAtTime: number | null;
     };
     notFoundError?: () => AppError;
+    listScope?: AppointmentListScope;
   }): Promise<AppointmentDocument> {
     return withBookingTransaction(async (session) => {
+      await this.assertCompanyBookableForBooking(input.companyId, session);
+
       await this.userRepository.touchBookingSerialization(
         input.employeeId,
         input.companyId,
@@ -248,15 +302,24 @@ class AppointmentService {
         throw new AppError(HttpMessages.CLIENT_CONFLICT, HttpStatus.CONFLICT);
       }
 
+      await this.assertCompanyLiveForBooking(input.companyId);
+      await this.assertCompanyBookableForBooking(input.companyId, session);
+      await this.assertCompanyLiveForBooking(input.companyId);
+      await this.assertCompanyBookableForBooking(input.companyId, session);
+
       const updated = session
-        ? await this.appointmentRepository.update(
+        ? await this.appointmentRepository.updateInCompany(
             input.appointmentId,
+            input.companyId,
             input.updateData,
+            input.listScope,
             { session },
           )
-        : await this.appointmentRepository.update(
+        : await this.appointmentRepository.updateInCompany(
             input.appointmentId,
+            input.companyId,
             input.updateData,
+            input.listScope,
           );
 
       if (!updated) {
@@ -325,6 +388,8 @@ class AppointmentService {
     });
 
     const appointment = await withBookingTransaction(async (session) => {
+      await this.assertCompanyBookableForBooking(companyId, session);
+
       await this.userRepository.touchBookingSerialization(
         employeeId,
         companyId,
@@ -380,6 +445,10 @@ class AppointmentService {
       if (hasClientConflict) {
         throw new AppError(HttpMessages.CLIENT_CONFLICT, HttpStatus.CONFLICT);
       }
+
+      await this.assertCompanyLiveForBooking(companyId);
+      await this.assertCompanyBookableForBooking(companyId, session);
+      await this.assertCompanyLiveForBooking(companyId);
 
       const createPayload = {
         companyId: new Types.ObjectId(companyId),
@@ -703,46 +772,19 @@ class AppointmentService {
   public async findAll(
     companyId: string,
     filter: AppointmentListFilter = {},
-    clientScope?: string,
+    readScope: AppointmentReadScope = { companyId },
     now: Date = new Date(),
   ) {
-    /**
-     * ----------------------------------------------------------
-     * Agendamento "scheduled" cujo início já passou é
-     * automaticamente cancelado antes da consulta.
-     *
-     * A expiração é global da empresa e não é disparada em
-     * consultas escopadas a um cliente (portal).
-     * ----------------------------------------------------------
-     */
-    if (!clientScope) {
-      await this.expireOverdueScheduled(companyId, now);
-    }
+    void now;
 
     const appointments =
       await this.appointmentRepository.findByCompanyId(
         companyId,
         filter,
-        clientScope,
+        toAppointmentListScope(readScope),
       );
 
     return appointments.map(AppointmentMapper.toResponse);
-  }
-
-  /**
-   * ==========================================================
-   * Cancela agendamentos com status "scheduled" e início no
-   * passado.
-   *
-   * Apenas o status "scheduled" é afetado; os demais
-   * permanecem inalterados.
-   * ==========================================================
-   */
-  public async expireOverdueScheduled(
-    companyId: string,
-    now: Date = new Date(),
-  ): Promise<number> {
-    return this.appointmentRepository.cancelOverdueScheduled(companyId, now);
   }
 
   /**
@@ -751,14 +793,18 @@ class AppointmentService {
 * Busca um agendamento pelo ID.
 * ==========================================================
   */
-  public async findById(id: string, companyId: string, clientScope?: string) {
-    const appointment = await this.appointmentRepository.findById(id);
+  public async findById(
+    id: string,
+    companyId: string,
+    readScope: AppointmentReadScope = { companyId },
+  ) {
+    const appointment = await this.appointmentRepository.findByIdInCompany(
+      id,
+      companyId,
+      toAppointmentListScope(readScope),
+    );
 
-    if (!appointment || appointment.companyId.toString() !== companyId) {
-      throw new AppError("Agendamento não encontrado.", HttpStatus.NOT_FOUND);
-    }
-
-    if (clientScope && appointment.clientId.toString() !== clientScope) {
+    if (!appointment) {
       throw new AppError("Agendamento não encontrado.", HttpStatus.NOT_FOUND);
     }
 
@@ -784,7 +830,7 @@ class AppointmentService {
       await this.appointmentRepository.findByCompanyId(
         companyId,
         filter,
-        clientId,
+        { clientId },
       );
 
     return Promise.all(
@@ -815,13 +861,16 @@ class AppointmentService {
     id: string,
     dto: UpdateAppointmentDto,
     companyId: string,
+    sessionUser: SessionUserForReadScope,
     now: Date = new Date(),
   ) {
-    const appointment = await this.appointmentRepository.findById(id);
-
-    if (!appointment || appointment.companyId.toString() !== companyId) {
-      throw new AppError("Agendamento não encontrado.", HttpStatus.NOT_FOUND);
+    if (isEmployeeRole(sessionUser.role)) {
+      assertEmployeePatchAllowed(dto);
     }
+
+    const appointment = await loadAppointmentForStaffWrite(id, sessionUser);
+    const listScope = listScopeForWriteUser(sessionUser);
+    const employeeScoped = isEmployeeRole(sessionUser.role);
 
     /**
      * ----------------------------------------------------------
@@ -846,52 +895,60 @@ class AppointmentService {
      */
     let priceAtTime = appointment.priceAtTime ?? null;
 
-    /**
-     * ----------------------------------------------------------
-     * Atualiza e valida o cliente.
-     * ----------------------------------------------------------
-     */
-    if (dto.clientId) {
-      await this.requireActiveClient(dto.clientId, companyId);
-
-      clientId = new Types.ObjectId(dto.clientId);
-    }
-
-    /**
-     * ----------------------------------------------------------
-     * Atualiza e valida o serviço.
-     * ----------------------------------------------------------
-     */
     let service = await this.serviceRepository.findById(serviceId);
 
-    if (dto.serviceId) {
-      service = await PublicBookingEligibility.requireActiveService(dto.serviceId, companyId);
+    if (!employeeScoped) {
+      /**
+       * ----------------------------------------------------------
+       * Atualiza e valida o cliente.
+       * ----------------------------------------------------------
+       */
+      if (dto.clientId) {
+        await this.requireActiveClient(dto.clientId, companyId);
 
-      serviceId = new Types.ObjectId(dto.serviceId);
+        clientId = new Types.ObjectId(dto.clientId);
+      }
 
       /**
        * ----------------------------------------------------------
-       * Regra de alteração de serviço: só quando o serviço muda de
-       * facto é que o preço histórico é recalculado para o preço
-       * atual do novo serviço. Reenviar o MESMO `serviceId` é
-       * tratado como não-alteração, pelo que o snapshot original
-       * permanece.
+       * Atualiza e valida o serviço.
        * ----------------------------------------------------------
        */
-      if (serviceId.toString() !== appointment.serviceId.toString()) {
-        priceAtTime = service.price;
+      if (dto.serviceId) {
+        service = await PublicBookingEligibility.requireActiveService(
+          dto.serviceId,
+          companyId,
+        );
+
+        serviceId = new Types.ObjectId(dto.serviceId);
+
+        /**
+         * ----------------------------------------------------------
+         * Regra de alteração de serviço: só quando o serviço muda de
+         * facto é que o preço histórico é recalculado para o preço
+         * atual do novo serviço. Reenviar o MESMO `serviceId` é
+         * tratado como não-alteração, pelo que o snapshot original
+         * permanece.
+         * ----------------------------------------------------------
+         */
+        if (serviceId.toString() !== appointment.serviceId.toString()) {
+          priceAtTime = service.price;
+        }
       }
-    }
 
-    /**
-     * ----------------------------------------------------------
-     * Atualiza e valida o funcionário.
-     * ----------------------------------------------------------
-     */
-    if (dto.employeeId) {
-      await PublicBookingEligibility.requireActiveEmployee(dto.employeeId, companyId);
+      /**
+       * ----------------------------------------------------------
+       * Atualiza e valida o funcionário.
+       * ----------------------------------------------------------
+       */
+      if (dto.employeeId) {
+        await PublicBookingEligibility.requireActiveEmployee(
+          dto.employeeId,
+          companyId,
+        );
 
-      employeeId = new Types.ObjectId(dto.employeeId);
+        employeeId = new Types.ObjectId(dto.employeeId);
+      }
     }
 
     /**
@@ -938,6 +995,8 @@ class AppointmentService {
       endAt,
     });
 
+    await this.assertCompanyLiveForBooking(companyId);
+
     const updatedAppointment = await this.persistReschedule({
       companyId,
       appointmentId: id,
@@ -945,6 +1004,7 @@ class AppointmentService {
       employeeId,
       startAt,
       endAt,
+      listScope,
       updateData: {
         clientId,
         serviceId,
@@ -1266,6 +1326,8 @@ class AppointmentService {
       endAt,
     });
 
+    await this.assertCompanyLiveForBooking(companyId);
+
     const updated = await this.persistReschedule({
       companyId,
       appointmentId: appointment._id,
@@ -1340,15 +1402,16 @@ class AppointmentService {
     }
 
     /**
-     * Agendamento scheduled/confirmed já no passado: o próprio
-     * sistema o cancela automaticamente
-     * (`cancelOverdueScheduled`). Cancelar aqui é coerente com
-     * essa regra e evita depender de uma job ter corrido.
+     * Agendamento scheduled/confirmed já no passado: a expiração
+     * automática de scheduled vencidos corre no
+     * AppointmentExpirationScheduler. Cancelar aqui permanece
+     * válido como acção explícita do utilizador no portal.
      */
 
     await this.cancel(
       appointment._id.toString(),
       appointment.companyId.toString(),
+      undefined,
       /**
        * Token puro apresentado na URL, para o e-mail de
        * cancelamento poder repetir o link de gestão.
@@ -1380,15 +1443,24 @@ class AppointmentService {
     companyId: string,
     allowedCurrentStatuses: AppointmentStatus[],
     newStatus: AppointmentStatus,
+    sessionUser?: SessionUserForReadScope,
     publicManageToken?: string,
   ) {
-    const appointment = await this.appointmentRepository.findById(id);
+    let appointment;
 
-    if (!appointment || appointment.companyId.toString() !== companyId) {
-      throw new AppError(
-        HttpMessages.APPOINTMENT_NOT_FOUND,
-        HttpStatus.NOT_FOUND,
-      );
+    if (sessionUser) {
+      appointment = await loadAppointmentForStaffWrite(id, sessionUser);
+    } else {
+      const found = await this.appointmentRepository.findById(id);
+
+      if (!found || found.companyId.toString() !== companyId) {
+        throw new AppError(
+          HttpMessages.APPOINTMENT_NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+        );
+      }
+
+      appointment = found;
     }
 
     if (!allowedCurrentStatuses.includes(appointment.status)) {
@@ -1398,10 +1470,18 @@ class AppointmentService {
       );
     }
 
-    const updatedAppointment = await this.appointmentRepository.updateStatus(
-      id,
-      newStatus,
-    );
+    const listScope = sessionUser
+      ? listScopeForWriteUser(sessionUser)
+      : undefined;
+
+    const updatedAppointment = sessionUser
+      ? await this.appointmentRepository.updateStatusInCompany(
+          id,
+          companyId,
+          newStatus,
+          listScope,
+        )
+      : await this.appointmentRepository.updateStatus(id, newStatus);
 
     if (!updatedAppointment) {
       throw new AppError(
@@ -1426,12 +1506,29 @@ class AppointmentService {
    * Confirma um agendamento.
    * ==========================================================
    */
-  public async confirm(id: string, companyId: string) {
+  public async confirm(
+    id: string,
+    companyId: string,
+    sessionUser: SessionUserForReadScope,
+    now: Date = new Date(),
+  ) {
+    const appointment = await loadAppointmentForStaffWrite(id, sessionUser);
+
+    if (appointment.startAt.getTime() < now.getTime()) {
+      throw new AppError(
+        HttpMessages.APPOINTMENT_CONFIRM_START_PASSED,
+        HttpStatus.BAD_REQUEST,
+        undefined,
+        ErrorCode.APPOINTMENT_CONFIRM_START_PASSED,
+      );
+    }
+
     return this.changeStatus(
       id,
       companyId,
       [AppointmentStatus.SCHEDULED],
       AppointmentStatus.CONFIRMED,
+      sessionUser,
     );
   }
 
@@ -1440,12 +1537,17 @@ class AppointmentService {
    * Conclui um agendamento.
    * ==========================================================
    */
-  public async complete(id: string, companyId: string) {
+  public async complete(
+    id: string,
+    companyId: string,
+    sessionUser: SessionUserForReadScope,
+  ) {
     return this.changeStatus(
       id,
       companyId,
       [AppointmentStatus.CONFIRMED],
       AppointmentStatus.COMPLETED,
+      sessionUser,
     );
   }
 
@@ -1463,6 +1565,7 @@ class AppointmentService {
   public async cancel(
     id: string,
     companyId: string,
+    sessionUser?: SessionUserForReadScope,
     publicManageToken?: string,
   ) {
     return this.changeStatus(
@@ -1470,6 +1573,7 @@ class AppointmentService {
       companyId,
       [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED],
       AppointmentStatus.CANCELLED,
+      sessionUser,
       publicManageToken,
     );
   }
@@ -1479,12 +1583,17 @@ class AppointmentService {
    * Marca um agendamento como não comparecido.
    * ==========================================================
    */
-  public async markAsNoShow(id: string, companyId: string) {
+  public async markAsNoShow(
+    id: string,
+    companyId: string,
+    sessionUser: SessionUserForReadScope,
+  ) {
     return this.changeStatus(
       id,
       companyId,
       [AppointmentStatus.CONFIRMED],
       AppointmentStatus.NO_SHOW,
+      sessionUser,
     );
   }
 
@@ -1496,15 +1605,12 @@ class AppointmentService {
 * Soft delete.
 * ==========================================================
   */
-  public async delete(id: string, companyId: string): Promise<void> {
-    const appointment = await this.appointmentRepository.findById(id);
-
-    if (!appointment || appointment.companyId.toString() !== companyId) {
-      throw new AppError(
-        HttpMessages.APPOINTMENT_NOT_FOUND,
-        HttpStatus.NOT_FOUND,
-      );
-    }
+  public async delete(
+    id: string,
+    _companyId: string,
+    sessionUser: SessionUserForReadScope,
+  ): Promise<void> {
+    await loadAppointmentForStaffWrite(id, sessionUser);
 
     await this.appointmentRepository.softDelete(id);
   }

@@ -1,13 +1,17 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import CompanyPage from "./CompanyPage";
 import companyApi from "../../api/endpoints/company.api";
+import authApi from "../../api/endpoints/auth.api";
 import { httpError } from "../../test/http";
 import { user } from "../../test/fixtures";
 import authReducer from "../../store/slices/authSlice";
-import companyReducer from "../../store/slices/companySlice";
+import companyReducer, {
+  selectCompanyTimezone,
+} from "../../store/slices/companySlice";
 import { formatTimezoneOptionLabel } from "../../config/timezones";
 import { getPublicBookingUrl } from "../../config/publicBookingUrl";
 import type { Role } from "../../types/auth";
@@ -19,8 +23,15 @@ vi.mock("../../api/endpoints/company.api", () => ({
     updateCompany: vi.fn(),
     activateCompany: vi.fn(),
     deactivateCompany: vi.fn(),
+    deleteCompany: vi.fn(),
     uploadCompanyLogo: vi.fn(),
     removeCompanyLogo: vi.fn(),
+  },
+}));
+
+vi.mock("../../api/endpoints/auth.api", () => ({
+  default: {
+    logout: vi.fn(),
   },
 }));
 
@@ -52,7 +63,12 @@ function renderPage(role: Role | null = "OWNER") {
   const store = makeStore(role);
   render(
     <Provider store={store}>
-      <CompanyPage />
+      <MemoryRouter initialEntries={["/company"]}>
+        <Routes>
+          <Route path="/company" element={<CompanyPage />} />
+          <Route path="/login" element={<div>Login page</div>} />
+        </Routes>
+      </MemoryRouter>
     </Provider>,
   );
   return store;
@@ -149,6 +165,8 @@ describe("CompanyPage", () => {
     // A empresa carregada também alimenta o estado de sessão (timezone).
     await waitFor(() => {
       expect(store.getState().company.company).toEqual(loadedCompany);
+      expect(store.getState().auth.user?.companyTimezone).toBe("Europe/Lisbon");
+      expect(selectCompanyTimezone(store.getState())).toBe("Europe/Lisbon");
     });
   });
 
@@ -247,7 +265,7 @@ describe("CompanyPage", () => {
     renderPage("CLIENT");
 
     expect(
-      screen.getByText("Você não tem permissão para acessar esta página."),
+      screen.getByText("Não tem permissão para aceder a esta página."),
     ).toBeInTheDocument();
     expect(companyApi.getCompany).not.toHaveBeenCalled();
   });
@@ -256,7 +274,7 @@ describe("CompanyPage", () => {
     renderPage("MANAGER");
 
     expect(
-      screen.getByText("Você não tem permissão para acessar esta página."),
+      screen.getByText("Não tem permissão para aceder a esta página."),
     ).toBeInTheDocument();
     expect(companyApi.getCompany).not.toHaveBeenCalled();
   });
@@ -265,7 +283,7 @@ describe("CompanyPage", () => {
     renderPage("EMPLOYEE");
 
     expect(
-      screen.getByText("Você não tem permissão para acessar esta página."),
+      screen.getByText("Não tem permissão para aceder a esta página."),
     ).toBeInTheDocument();
     expect(companyApi.getCompany).not.toHaveBeenCalled();
   });
@@ -299,6 +317,9 @@ describe("CompanyPage", () => {
     });
     await waitFor(() => {
       expect(store.getState().company.company).toEqual(updated);
+      expect(store.getState().auth.user?.companyTimezone).toBe("America/Sao_Paulo");
+      expect(selectCompanyTimezone(store.getState())).toBe("America/Sao_Paulo");
+      expect(store.getState().auth.user?.companyName).toBe("salao novo");
     });
   });
 
@@ -466,6 +487,159 @@ describe("CompanyPage", () => {
     });
   });
 
+  describe("soft delete", () => {
+    it("shows the danger zone for OWNER when the company is active", async () => {
+      renderPage("OWNER");
+
+      expect(await screen.findByTestId("company-danger-zone")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /eliminar empresa/i }),
+      ).toBeInTheDocument();
+    });
+
+    it("does not show delete when the company is inactive", async () => {
+      vi.mocked(companyApi.getCompany).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [{ ...loadedCompany, isActive: false }],
+      });
+
+      renderPage("OWNER");
+      await screen.findByText("Inativa");
+
+      expect(screen.queryByTestId("company-danger-zone")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /eliminar empresa/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("does not show the danger zone for ADMIN", async () => {
+      renderPage("ADMIN");
+      await screen.findByLabelText("Nome");
+
+      expect(screen.queryByTestId("company-danger-zone")).not.toBeInTheDocument();
+    });
+
+    it("opens the modal without calling delete", async () => {
+      renderPage("OWNER");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /eliminar empresa/i }),
+      );
+
+      expect(
+        screen.getByRole("heading", { name: /eliminar empresa/i }),
+      ).toBeInTheDocument();
+      expect(companyApi.deleteCompany).not.toHaveBeenCalled();
+    });
+
+    it("does not delete when the user cancels", async () => {
+      renderPage("OWNER");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /eliminar empresa/i }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /cancelar/i }));
+
+      expect(companyApi.deleteCompany).not.toHaveBeenCalled();
+    });
+
+    it("deletes, logs out, clears store and navigates to login", async () => {
+      vi.mocked(companyApi.deleteCompany).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: null,
+      });
+      vi.mocked(authApi.logout).mockResolvedValue({
+        success: true,
+        message: "ok",
+      });
+
+      const store = renderPage("OWNER");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /eliminar empresa/i }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /^eliminar$/i }));
+
+      await waitFor(() => {
+        expect(companyApi.deleteCompany).toHaveBeenCalledWith(loadedCompany.id);
+      });
+      expect(authApi.logout).toHaveBeenCalledTimes(1);
+      await waitFor(() => {
+        expect(store.getState().auth.isAuthenticated).toBe(false);
+        expect(store.getState().company.company).toBeNull();
+      });
+      expect(await screen.findByText("Login page")).toBeInTheDocument();
+    });
+
+    it("keeps the session and shows feedback when delete fails", async () => {
+      vi.mocked(companyApi.deleteCompany).mockRejectedValue(
+        httpError(403, { message: "Operação não permitida." }),
+      );
+
+      const store = renderPage("OWNER");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /eliminar empresa/i }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /^eliminar$/i }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Operação não permitida.",
+      );
+      expect(authApi.logout).not.toHaveBeenCalled();
+      expect(store.getState().auth.isAuthenticated).toBe(true);
+    });
+
+    it("keeps the session when delete is blocked by open appointments (409)", async () => {
+      vi.mocked(companyApi.deleteCompany).mockRejectedValue(
+        httpError(409, {
+          code: "COMPANY_DELETE_BLOCKED_OPEN_APPOINTMENTS",
+          message:
+            "Não é possível eliminar a empresa enquanto existirem agendamentos futuros ou em curso. Conclua ou cancele esses agendamentos antes de continuar.",
+        }),
+      );
+
+      const store = renderPage("OWNER");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /eliminar empresa/i }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /^eliminar$/i }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        /agendamentos futuros ou em curso/i,
+      );
+      expect(authApi.logout).not.toHaveBeenCalled();
+      expect(store.getState().auth.isAuthenticated).toBe(true);
+    });
+
+    it("disables confirm while delete is in progress", async () => {
+      let resolveDelete!: (
+        value: Awaited<ReturnType<typeof companyApi.deleteCompany>>,
+      ) => void;
+      vi.mocked(companyApi.deleteCompany).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveDelete = resolve;
+          }),
+      );
+
+      renderPage("OWNER");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /eliminar empresa/i }),
+      );
+      const confirm = screen.getByRole("button", { name: /^eliminar$/i });
+      fireEvent.click(confirm);
+
+      await waitFor(() => {
+        expect(confirm).toBeDisabled();
+      });
+
+      resolveDelete({ success: true, message: "ok", data: null });
+      vi.mocked(authApi.logout).mockResolvedValue({
+        success: true,
+        message: "ok",
+      });
+    });
+  });
+
   describe("inactive UX", () => {
     it("OWNER keeps page-specific inactive guidance without duplicating the global notice", async () => {
       vi.mocked(companyApi.getCompany).mockResolvedValue({
@@ -512,6 +686,36 @@ describe("CompanyPage", () => {
       expect(
         screen.queryByTestId("company-inactive-notice"),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe("responsive markup", () => {
+    it("exposes a stable test id and structure on the public booking link group", async () => {
+      renderPage();
+
+      const group = await screen.findByTestId("company-public-booking-link");
+      expect(group).toHaveClass("input-group", "company-public-booking-link");
+
+      const scoped = within(group);
+      expect(scoped.getByLabelText("Link público de agendamento")).toHaveAttribute(
+        "type",
+        "url",
+      );
+      expect(
+        scoped.getByRole("button", { name: "Copiar link" }),
+      ).toBeInTheDocument();
+      expect(scoped.getByRole("link", { name: "Abrir link" })).toBeInTheDocument();
+    });
+
+    it("wraps the logo uploader in the responsive company-form-logo-uploader container", async () => {
+      renderPage();
+
+      await screen.findByLabelText("Nome");
+      const wrapper = document.querySelector(".company-form-logo-uploader");
+      expect(wrapper).not.toBeNull();
+      expect(
+        within(wrapper as HTMLElement).getByLabelText("Adicionar logo"),
+      ).toBeInTheDocument();
     });
   });
 });

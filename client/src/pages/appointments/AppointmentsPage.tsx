@@ -1,3 +1,4 @@
+import "../../styles/appointments-calendar.css";
 import { useCallback, useMemo, useState } from "react";
 import AppointmentScheduleFilters from "../../components/appointments/AppointmentScheduleFilters";
 import {
@@ -17,6 +18,7 @@ import { getAppointmentAbilities } from "../../config/appointmentPermissions";
 import { isInstantInPast } from "../../config/appointmentCalendar";
 import { useAppointmentsNavigation } from "../../hooks/useAppointmentsNavigation";
 import { useAppointmentsSchedule } from "../../hooks/useAppointmentsSchedule";
+import { useAppointmentsUiTick } from "../../hooks/useAppointmentsUiTick";
 import { APPOINTMENT_ACTION_SUCCESS_MESSAGES } from "../../config/appointmentStatus";
 import type { AppointmentStatusAction } from "../../config/appointmentStatus";
 import { useAppSelector } from "../../store";
@@ -115,6 +117,8 @@ export default function AppointmentsPage() {
     actorRole,
     canListEmployees,
   });
+
+  const uiNowISO = useAppointmentsUiTick(canList);
 
   const visibleAppointments = useMemo(
     () => filterAppointments(appointments, filterCriteria),
@@ -221,7 +225,7 @@ export default function AppointmentsPage() {
           <h1 className="h3 mb-0">Agendamentos</h1>
         </div>
         <div className="alert alert-warning" role="alert">
-          Você não tem permissão para acessar esta página.
+          Não tem permissão para aceder a esta página.
         </div>
       </section>
     );
@@ -330,6 +334,7 @@ export default function AppointmentsPage() {
             void handleStatusAction(appointment, action)
           }
           onDeleteRequest={setDeletingAppointment}
+          uiNowISO={uiNowISO}
         />
       )}
 
@@ -363,7 +368,7 @@ export default function AppointmentsPage() {
                 className="btn btn-primary"
                 onClick={() => openCreate()}
               >
-                Cadastrar agendamento
+                Registar agendamento
               </button>
             )}
           </div>
@@ -385,6 +390,7 @@ export default function AppointmentsPage() {
           initialTime={prefillTime}
           initialEmployeeId={prefillEmployeeId}
           readOnly={formReadOnly}
+          uiNowISO={uiNowISO}
         />
       )}
 

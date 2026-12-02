@@ -234,8 +234,8 @@ export default function ServicesPage() {
 
       {!isLoading && !loadError && services.length === 0 && (
         <EmptyState
-          title="Nenhum serviço cadastrado."
-          description="Você ainda não possui serviços. Cadastre os serviços oferecidos para agilizar novos agendamentos."
+          title="Nenhum serviço registado."
+          description="Ainda não tem serviços. Registe os serviços oferecidos para agilizar novos agendamentos."
           action={
             canCreate && (
               <button
@@ -243,7 +243,7 @@ export default function ServicesPage() {
                 className="btn btn-primary"
                 onClick={openCreate}
               >
-                Cadastrar primeiro serviço
+                Registar primeiro serviço
               </button>
             )
           }
@@ -253,8 +253,10 @@ export default function ServicesPage() {
       {!isLoading && !loadError && services.length > 0 && (
         <>
           <div
-            className="card table-card mt-3 d-none d-md-block"
+            className="card table-card mt-3 d-none d-xl-block"
             data-testid="services-list-desktop"
+            role="region"
+            aria-label="Lista de serviços"
           >
             <div className="table-responsive">
               <table className="table table-hover align-middle">
@@ -299,14 +301,66 @@ export default function ServicesPage() {
             </div>
           </div>
 
-          <div
+          <section
+            className="entity-list-tablet d-none d-md-block d-xl-none mt-3"
+            data-testid="services-list-tablet"
+            aria-label="Lista de serviços"
+          >
+            {services.map((service) => (
+              <div key={service.id} className="card entity-tablet-card">
+                <div className="card-body py-3">
+                  <div className="entity-tablet-card-title-row mb-2">
+                    <h2 className="h6 mb-0 entity-tablet-service-name">
+                      {service.name}
+                    </h2>
+                    {service.isActive ? (
+                      <span className="badge text-bg-success flex-shrink-0">
+                        Ativo
+                      </span>
+                    ) : (
+                      <span className="badge text-bg-secondary flex-shrink-0">
+                        Inativo
+                      </span>
+                    )}
+                  </div>
+                  {service.description && (
+                    <p className="entity-tablet-service-description mb-2 mb-sm-3">
+                      {service.description}
+                    </p>
+                  )}
+                  <div className="row g-2 entity-tablet-service-meta-row">
+                    <div className="col-sm-6">
+                      <span className="small text-muted text-uppercase fw-semibold d-block mb-0">
+                        Duração
+                      </span>
+                      <span>{service.duration} min</span>
+                    </div>
+                    <div className="col-sm-6">
+                      <span className="small text-muted text-uppercase fw-semibold d-block mb-0">
+                        Preço
+                      </span>
+                      <span>{formatPrice(service.price)}</span>
+                    </div>
+                  </div>
+                </div>
+                {serviceActionsVisible && (
+                  <div className="card-footer bg-transparent border-top-0 pt-0">
+                    {renderServiceRowActions(service)}
+                  </div>
+                )}
+              </div>
+            ))}
+          </section>
+
+          <section
             className="entity-list-mobile d-md-none mt-3"
             data-testid="services-list-mobile"
+            aria-label="Lista de serviços"
           >
             {services.map((service) => (
               <div key={service.id} className="card">
                 <div className="card-body">
-                  <h3 className="h6 mb-1">{service.name}</h3>
+                  <h2 className="h6 mb-1">{service.name}</h2>
                   {service.description && (
                     <p
                       className="table-subline entity-card-description mb-2"
@@ -331,7 +385,7 @@ export default function ServicesPage() {
                 )}
               </div>
             ))}
-          </div>
+          </section>
         </>
       )}
 

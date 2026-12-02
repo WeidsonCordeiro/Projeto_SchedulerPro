@@ -74,6 +74,10 @@ function employeesMobile() {
   return within(screen.getByTestId("employees-list-mobile"));
 }
 
+function employeesTablet() {
+  return within(screen.getByTestId("employees-list-tablet"));
+}
+
 describe("EmployeesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -119,9 +123,9 @@ describe("EmployeesPage", () => {
     renderPage();
 
     expect(
-      await screen.findByRole("button", { name: /cadastrar primeiro funcionário/i }),
+      await screen.findByRole("button", { name: /registar primeiro funcionário/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Nenhum funcionário cadastrado.")).toBeInTheDocument();
+    expect(screen.getByText("Nenhum funcionário registado.")).toBeInTheDocument();
   });
 
   it("renders the employee list with name, email, role and creation date", async () => {
@@ -218,10 +222,10 @@ describe("EmployeesPage", () => {
     fireEvent.change(within(dialog).getByLabelText("E-mail"), {
       target: { value: "bruno@example.com" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Senha"), {
+    fireEvent.change(within(dialog).getByLabelText("Palavra-passe"), {
       target: { value: "secret123" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Confirmação de senha"), {
+    fireEvent.change(within(dialog).getByLabelText("Confirmação da palavra-passe"), {
       target: { value: "secret123" },
     });
     fireEvent.click(
@@ -436,7 +440,7 @@ describe("EmployeesPage", () => {
     renderPage(makeStore("MANAGER"));
 
     expect(
-      await screen.findByText("Você não tem permissão para acessar esta página."),
+      await screen.findByText("Não tem permissão para aceder a esta página."),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /novo funcionário/i }),
@@ -455,7 +459,7 @@ describe("EmployeesPage", () => {
     renderPage(makeStore("EMPLOYEE"));
 
     expect(
-      await screen.findByText("Você não tem permissão para acessar esta página."),
+      await screen.findByText("Não tem permissão para aceder a esta página."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(employeesApi.getEmployees).not.toHaveBeenCalled();
@@ -532,7 +536,7 @@ describe("EmployeesPage", () => {
 
     const table = await findDesktopTable();
     const selfRow = within(table).getByText("Owner Teste").closest("tr");
-    expect(selfRow?.textContent?.toLowerCase()).toContain("você");
+    expect(selfRow?.textContent?.toLowerCase()).toContain("a sua conta");
     expect(
       employeesDesktop().getByRole("button", { name: /editar/i }),
     ).toBeInTheDocument();
@@ -566,7 +570,7 @@ describe("EmployeesPage", () => {
     expect(store.getState()).not.toHaveProperty("employees");
   });
 
-  it("uses responsive wrappers for desktop table and mobile cards", async () => {
+  it("uses responsive wrappers for desktop table, tablet cards and mobile cards", async () => {
     vi.mocked(employeesApi.getEmployees).mockResolvedValue({
       success: true,
       message: "ok",
@@ -578,9 +582,77 @@ describe("EmployeesPage", () => {
 
     expect(screen.getByTestId("employees-list-desktop")).toHaveClass(
       "d-none",
+      "d-xl-block",
+    );
+    expect(screen.getByTestId("employees-list-tablet")).toHaveClass(
+      "d-none",
       "d-md-block",
+      "d-xl-none",
     );
     expect(screen.getByTestId("employees-list-mobile")).toHaveClass("d-md-none");
+  });
+
+  describe("tablet entity cards", () => {
+    it("renders employee details in tablet cards", async () => {
+      vi.mocked(employeesApi.getEmployees).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [makeEmployee()],
+      });
+
+      renderPage();
+      await findDesktopTable();
+
+      const tablet = employeesTablet();
+      expect(tablet.getByText("Ana Silva")).toBeInTheDocument();
+      expect(tablet.getByText("ana@example.com")).toBeInTheDocument();
+      expect(tablet.getByText("EMPLOYEE")).toBeInTheDocument();
+      expect(tablet.getByText("Ativo")).toBeInTheDocument();
+      expect(tablet.getByText(/Adicionado em/i)).toBeInTheDocument();
+    });
+
+    it("shows row actions on tablet for OWNER including delete", async () => {
+      vi.mocked(employeesApi.getEmployees).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [makeEmployee()],
+      });
+
+      renderPage(makeStore("OWNER"));
+      await findDesktopTable();
+
+      const tablet = employeesTablet();
+      expect(tablet.getByRole("button", { name: /editar/i })).toBeInTheDocument();
+      expect(tablet.getByRole("button", { name: /desativar/i })).toBeInTheDocument();
+      expect(tablet.getByRole("button", { name: /excluir/i })).toBeInTheDocument();
+    });
+
+    it("marks your own card on tablet and hides destructive actions", async () => {
+      vi.mocked(employeesApi.getEmployees).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [
+          makeEmployee({
+            id: "507f1f77bcf86cd799439011",
+            name: "Owner Teste",
+            role: "OWNER",
+          }),
+        ],
+      });
+
+      renderPage(makeStore("OWNER"));
+      await findDesktopTable();
+
+      const tablet = employeesTablet();
+      expect(tablet.getByText("A sua conta")).toBeInTheDocument();
+      expect(tablet.getByRole("button", { name: /editar/i })).toBeInTheDocument();
+      expect(
+        tablet.queryByRole("button", { name: /desativar/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        tablet.queryByRole("button", { name: /excluir/i }),
+      ).not.toBeInTheDocument();
+    });
   });
 
   describe("mobile entity cards", () => {
@@ -635,7 +707,7 @@ describe("EmployeesPage", () => {
       await findDesktopTable();
 
       const mobile = employeesMobile();
-      expect(mobile.getByText("Você")).toBeInTheDocument();
+      expect(mobile.getByText("A sua conta")).toBeInTheDocument();
       expect(mobile.getByRole("button", { name: /editar/i })).toBeInTheDocument();
       expect(
         mobile.queryByRole("button", { name: /desativar/i }),

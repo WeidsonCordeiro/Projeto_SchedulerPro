@@ -23,14 +23,14 @@ const { authUser, availabilityRepository, appointmentRepository, userRepository,
     findByEmployeeAndDay: vi.fn(), create: vi.fn(), update: vi.fn(), softDelete: vi.fn(),
   },
   appointmentRepository: {
-    findById: vi.fn(), findByCompanyId: vi.fn(), create: vi.fn(), update: vi.fn(),
-    updateStatus: vi.fn(), softDelete: vi.fn(), hasEmployeeConflict: vi.fn(), hasClientConflict: vi.fn(),
-    cancelOverdueScheduled: vi.fn(),
+    findById: vi.fn(), findByIdInCompany: vi.fn(), findByCompanyId: vi.fn(), create: vi.fn(), update: vi.fn(),
+    updateInCompany: vi.fn(), updateStatus: vi.fn(), updateStatusInCompany: vi.fn(), softDelete: vi.fn(),
+    hasEmployeeConflict: vi.fn(), hasClientConflict: vi.fn(), cancelOverdueScheduled: vi.fn(),
   },
   userRepository: { findById: vi.fn(), findByIdForAccessControl: vi.fn(), touchBookingSerialization: vi.fn().mockResolvedValue(undefined) },
   clientRepository: { findById: vi.fn(), touchBookingSerialization: vi.fn().mockResolvedValue(undefined) },
   serviceRepository: { findById: vi.fn() },
-  companyRepository: { findById: vi.fn() },
+  companyRepository: { findById: vi.fn(), touchBookingSerialization: vi.fn() },
   availabilityExceptionRepository: { findByEmployeeAndDate: vi.fn() },
 }));
 
@@ -57,6 +57,7 @@ vi.mock("../../src/modules/appointments/services/appointment-booking-transaction
 import app from "../../src/app";
 import { Role } from "../../src/constants/roles";
 import { AppointmentStatus } from "../../src/constants/appointment-status";
+import { HttpMessages } from "../../src/constants/http-messages";
 
 const ref = (id: string) => ({ toString: () => id });
 const companyA = { _id: ref(ids.companyA), timezone: "Europe/Lisbon", isActive: true };
@@ -93,6 +94,7 @@ beforeEach(() => {
   clientRepository.findById.mockResolvedValue(clientA);
   serviceRepository.findById.mockResolvedValue(serviceA);
   companyRepository.findById.mockResolvedValue(companyA);
+  companyRepository.touchBookingSerialization.mockResolvedValue(companyA);
 
   availabilityRepository.findById.mockResolvedValue(availabilityA);
   availabilityRepository.findByCompanyId.mockResolvedValue([availabilityA]);
@@ -104,13 +106,16 @@ beforeEach(() => {
   availabilityExceptionRepository.findByEmployeeAndDate.mockResolvedValue([]);
 
   appointmentRepository.findById.mockResolvedValue(appointmentA());
+  appointmentRepository.findByIdInCompany.mockResolvedValue(appointmentA());
   appointmentRepository.findByCompanyId.mockResolvedValue([appointmentA()]);
   appointmentRepository.hasEmployeeConflict.mockResolvedValue(false);
   appointmentRepository.hasClientConflict.mockResolvedValue(false);
   appointmentRepository.cancelOverdueScheduled.mockResolvedValue(0);
   appointmentRepository.create.mockImplementation(async (data: any) => ({ ...appointmentA(), ...data }));
   appointmentRepository.update.mockImplementation(async (_id: string, data: any) => ({ ...appointmentA(), ...data }));
+  appointmentRepository.updateInCompany.mockImplementation(async (_id: string, _cid: string, data: any) => ({ ...appointmentA(), ...data }));
   appointmentRepository.updateStatus.mockImplementation(async (_id: string, status: AppointmentStatus) => appointmentA({ status }));
+  appointmentRepository.updateStatusInCompany.mockImplementation(async (_id: string, _cid: string, status: AppointmentStatus) => appointmentA({ status }));
 });
 
 describe("Availability HTTP integration", () => {
@@ -238,6 +243,7 @@ describe("Appointment HTTP integration", () => {
 
   it("nega consulta, update, status e delete de appointment de outra empresa", async () => {
     appointmentRepository.findById.mockResolvedValue({ ...appointmentA(), companyId: ref(ids.companyB) });
+    appointmentRepository.findByIdInCompany.mockResolvedValue(null);
     expect((await request(app).get(`/api/appointments/${ids.appointment}`)).status).toBe(404);
     expect((await request(app).patch(`/api/appointments/${ids.appointment}`).send({ notes: "x" })).status).toBe(404);
     expect((await request(app).patch(`/api/appointments/${ids.appointment}/confirm`)).status).toBe(404);
@@ -296,7 +302,7 @@ describe("Appointment HTTP integration", () => {
       .patch(`/api/appointments/${ids.appointment}`)
       .send({ startAt: "2027-08-29T08:00:00" });
     expect(response.status).toBe(400);
-    expect(appointmentRepository.update).not.toHaveBeenCalled();
+    expect(appointmentRepository.updateInCompany).not.toHaveBeenCalled();
   });
 
   it("rejeita conflitos de employee/client e permite horários adjacentes", async () => {
@@ -328,13 +334,13 @@ describe("Appointment HTTP integration", () => {
   it("não permite mover appointment para o passado na atualização", async () => {
     const response = await request(app).patch(`/api/appointments/${ids.appointment}`).send({ startAt: "2020-01-15T10:00:00.000Z" });
     expect(response.status).toBe(400);
-    expect(appointmentRepository.update).not.toHaveBeenCalled();
+    expect(appointmentRepository.updateInCompany).not.toHaveBeenCalled();
   });
 
-  it("cancela scheduled vencidos antes de listar appointments", async () => {
+  it("não cancela scheduled vencidos ao listar appointments", async () => {
     const response = await request(app).get("/api/appointments");
     expect(response.status).toBe(200);
-    expect(appointmentRepository.cancelOverdueScheduled).toHaveBeenCalledWith(ids.companyA, expect.any(Date));
+    expect(appointmentRepository.cancelOverdueScheduled).not.toHaveBeenCalled();
   });
 
   it("cobre transições válidas e inválidas de status", async () => {
@@ -344,15 +350,36 @@ describe("Appointment HTTP integration", () => {
       ["cancel", AppointmentStatus.SCHEDULED, AppointmentStatus.CANCELLED],
       ["no-show", AppointmentStatus.CONFIRMED, AppointmentStatus.NO_SHOW],
     ] as const) {
-      appointmentRepository.findById.mockResolvedValue(appointmentA({ status: from }));
+      appointmentRepository.findByIdInCompany.mockResolvedValue(appointmentA({ status: from }));
       const response = await request(app).patch(`/api/appointments/${ids.appointment}/${path}`);
       expect(response.status).toBe(200);
-      expect(appointmentRepository.updateStatus).toHaveBeenCalledWith(ids.appointment, to);
+      expect(appointmentRepository.updateStatusInCompany).toHaveBeenCalledWith(
+        ids.appointment,
+        ids.companyA,
+        to,
+        undefined,
+      );
     }
-    appointmentRepository.findById.mockResolvedValue(appointmentA({ status: AppointmentStatus.COMPLETED }));
+    appointmentRepository.findByIdInCompany.mockResolvedValue(appointmentA({ status: AppointmentStatus.COMPLETED }));
     expect((await request(app).patch(`/api/appointments/${ids.appointment}/confirm`)).status).toBe(400);
-    appointmentRepository.findById.mockResolvedValue(null);
+    appointmentRepository.findByIdInCompany.mockResolvedValue(null);
     expect((await request(app).patch(`/api/appointments/${ids.appointment}/cancel`)).status).toBe(404);
+  });
+
+  it("rejeita confirm quando o horário de início já passou", async () => {
+    appointmentRepository.findByIdInCompany.mockResolvedValue(
+      appointmentA({
+        status: AppointmentStatus.SCHEDULED,
+        startAt: new Date("2020-01-15T10:00:00.000Z"),
+        endAt: new Date("2020-01-15T10:30:00.000Z"),
+      }),
+    );
+    const response = await request(app).patch(
+      `/api/appointments/${ids.appointment}/confirm`,
+    );
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(HttpMessages.APPOINTMENT_CONFIRM_START_PASSED);
+    expect(appointmentRepository.updateStatusInCompany).not.toHaveBeenCalled();
   });
 
   it("aplica autorização real por role no Appointment", async () => {
@@ -365,7 +392,7 @@ describe("Appointment HTTP integration", () => {
     expect(appointmentRepository.findByCompanyId).toHaveBeenCalledWith(
       ids.companyA,
       {},
-      ids.client,
+      { clientId: ids.client },
     );
   });
 

@@ -65,9 +65,10 @@ export function getApiError(error: unknown): ApiFailure {
 }
 
 const FRIENDLY_MESSAGES: Record<ApiErrorKind, string> = {
-  network: "Não foi possível conectar ao servidor. Verifique sua conexão.",
+  network:
+    "Não foi possível conectar ao servidor. Verifique a sua ligação à Internet.",
   validation: "Dados inválidos. Verifique as informações e tente novamente.",
-  auth: "Não foi possível autenticar. Verifique suas credenciais.",
+  auth: "Não foi possível autenticar. Verifique as suas credenciais.",
   not_found: "Recurso não encontrado.",
   conflict: "Já existe um registro com os mesmos dados.",
   server: "Erro interno do servidor. Tente novamente mais tarde.",
@@ -92,6 +93,12 @@ export const COMPANY_INACTIVE_FRIENDLY_MESSAGES: Record<string, string> = {
   [COMPANY_INACTIVE_ERROR_CODES.COMPANY_INACTIVE_ACCESS]:
     "O acesso está limitado porque a empresa está suspensa. Contacte o OWNER da empresa para reativar a conta.",
 };
+
+export const COMPANY_DELETE_BLOCKED_ERROR_CODE =
+  "COMPANY_DELETE_BLOCKED_OPEN_APPOINTMENTS";
+
+export const COMPANY_DELETE_BLOCKED_FRIENDLY_MESSAGE =
+  "Não é possível eliminar a empresa enquanto existirem agendamentos futuros ou em curso. Conclua ou cancele esses agendamentos antes de continuar.";
 
 const BACKEND_MESSAGE_TO_INACTIVE_CODE: Record<string, string> = {
   [BACKEND_COMPANY_INACTIVE_OPERATION_MESSAGE]:
@@ -257,8 +264,32 @@ export function getFriendlyErrorMessage(failure: ApiFailure): string {
     return companyInactiveMessage;
   }
 
-  return failure.message?.trim() ? failure.message : FRIENDLY_MESSAGES[failure.kind];
+  if (failure.code === COMPANY_DELETE_BLOCKED_ERROR_CODE) {
+    return COMPANY_DELETE_BLOCKED_FRIENDLY_MESSAGE;
+  }
+
+  if (
+    failure.message?.trim() === COMPANY_DELETE_BLOCKED_FRIENDLY_MESSAGE
+  ) {
+    return COMPANY_DELETE_BLOCKED_FRIENDLY_MESSAGE;
+  }
+
+  if (failure.code === APPOINTMENT_CONFIRM_GUARD_ERROR_CODE) {
+    return APPOINTMENT_CONFIRM_GUARD_FRIENDLY_MESSAGE;
+  }
+
+  const message = failure.message?.trim() ?? "";
+  if (message === APPOINTMENT_CONFIRM_GUARD_FRIENDLY_MESSAGE) {
+    return APPOINTMENT_CONFIRM_GUARD_FRIENDLY_MESSAGE;
+  }
+
+  return message ? message : FRIENDLY_MESSAGES[failure.kind];
 }
+
+export const APPOINTMENT_CONFIRM_GUARD_ERROR_CODE = "APPOINTMENT_CONFIRM_START_PASSED";
+
+export const APPOINTMENT_CONFIRM_GUARD_FRIENDLY_MESSAGE =
+  "O horário deste agendamento já foi ultrapassado. Não é possível confirmá-lo. Aguarda o processamento automático.";
 
 export const SESSION_ERROR_CODES = {
   INVALID_SESSION: "INVALID_SESSION",

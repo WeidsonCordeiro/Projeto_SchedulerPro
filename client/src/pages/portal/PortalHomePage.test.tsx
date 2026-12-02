@@ -7,6 +7,7 @@ import PortalHomePage from "./PortalHomePage";
 import appointmentsApi from "../../api/endpoints/appointments.api";
 import { httpError } from "../../test/http";
 import { clientUser } from "../../test/fixtures";
+import { futureAppointmentTimesUtc } from "../../test/dates";
 import authReducer from "../../store/slices/authSlice";
 import companyReducer from "../../store/slices/companySlice";
 
@@ -71,11 +72,12 @@ describe("PortalHomePage", () => {
     renderPage();
 
     expect(
-      await screen.findByText(/não possui agendamentos futuros/i),
+      await screen.findByText(/não tem agendamentos futuros/i),
     ).toBeInTheDocument();
   });
 
   it("renders upcoming appointments with service name, employee name and status", async () => {
+    const { startAt, endAt } = futureAppointmentTimesUtc();
     vi.mocked(appointmentsApi.getMyAppointments).mockResolvedValue({
       success: true,
       message: "ok",
@@ -86,8 +88,8 @@ describe("PortalHomePage", () => {
           clientId: "client1",
           serviceId: "svc1",
           employeeId: "emp1",
-          startAt: "2026-12-01T10:00:00.000Z",
-          endAt: "2026-12-01T10:30:00.000Z",
+          startAt,
+          endAt,
           status: "scheduled",
           notes: null,
           createdAt: "2026-01-01T00:00:00.000Z",
@@ -106,6 +108,7 @@ describe("PortalHomePage", () => {
   });
 
   it("formats appointment time using companyTimezone from the session", async () => {
+    const { startAt, endAt } = futureAppointmentTimesUtc();
     vi.mocked(appointmentsApi.getMyAppointments).mockResolvedValue({
       success: true,
       message: "ok",
@@ -116,8 +119,8 @@ describe("PortalHomePage", () => {
           clientId: "client1",
           serviceId: "svc1",
           employeeId: "emp1",
-          startAt: "2026-12-01T10:00:00.000Z",
-          endAt: "2026-12-01T10:30:00.000Z",
+          startAt,
+          endAt,
           status: "scheduled",
           notes: null,
           createdAt: "2026-01-01T00:00:00.000Z",

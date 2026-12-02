@@ -1,7 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  type InitialEntry,
+} from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "./LoginPage";
 import GuestRoute from "../routes/GuestRoute";
@@ -48,10 +53,13 @@ function makeStore(auth?: Partial<AuthState>) {
   });
 }
 
-function renderLogin(store = makeStore()) {
+function renderLogin(
+  store = makeStore(),
+  initialEntries: InitialEntry[] = ["/login"],
+) {
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={["/login"]}>
+      <MemoryRouter initialEntries={initialEntries}>
         <Routes>
           <Route element={<GuestRoute />}>
             <Route path="/login" element={<LoginPage />} />
@@ -66,7 +74,7 @@ function renderLogin(store = makeStore()) {
 
 function loginAs(email: string, password: string) {
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
-  fireEvent.change(screen.getByLabelText("Senha"), { target: { value: password } });
+  fireEvent.change(screen.getByLabelText("Palavra-passe"), { target: { value: password } });
   fireEvent.click(screen.getByRole("button", { name: /entrar/i }));
 }
 
@@ -85,7 +93,7 @@ describe("LoginPage", () => {
 
     expect(screen.getByRole("heading", { name: /entrar/i })).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
-    expect(screen.getByLabelText("Senha")).toBeInTheDocument();
+    expect(screen.getByLabelText("Palavra-passe")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /entrar/i })).toBeInTheDocument();
   });
 
@@ -95,7 +103,7 @@ describe("LoginPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /entrar/i }));
 
     expect(screen.getByText("O email é obrigatório.")).toBeInTheDocument();
-    expect(screen.getByText("A senha é obrigatória.")).toBeInTheDocument();
+    expect(screen.getByText("A palavra-passe é obrigatória.")).toBeInTheDocument();
     expect(authApi.login).not.toHaveBeenCalled();
   });
 
@@ -107,7 +115,7 @@ describe("LoginPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /entrar/i }));
 
-    expect(screen.getByText("A senha é obrigatória.")).toBeInTheDocument();
+    expect(screen.getByText("A palavra-passe é obrigatória.")).toBeInTheDocument();
     expect(authApi.login).not.toHaveBeenCalled();
   });
 
@@ -117,7 +125,7 @@ describe("LoginPage", () => {
     fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "not-an-email" },
     });
-    fireEvent.change(screen.getByLabelText("Senha"), {
+    fireEvent.change(screen.getByLabelText("Palavra-passe"), {
       target: { value: "password123" },
     });
     fireEvent.click(screen.getByRole("button", { name: /entrar/i }));
@@ -266,7 +274,7 @@ describe("LoginPage", () => {
     loginAs("owner@example.com", "password123");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível conectar ao servidor. Verifique sua conexão.",
+      "Não foi possível conectar ao servidor. Verifique a sua ligação à Internet.",
     );
   });
 
@@ -304,5 +312,16 @@ describe("LoginPage", () => {
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(store.getState().auth.sessionExpirationMessage).toBeNull();
+  });
+
+  it("shows success feedback from navigation state", () => {
+    const message = "Empresa eliminada com sucesso. A sua sessão foi encerrada.";
+    renderLogin(makeStore(), [
+      { pathname: "/login", state: { successMessage: message } },
+    ]);
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveClass("alert-success");
+    expect(alert).toHaveTextContent("eliminada com sucesso");
   });
 });

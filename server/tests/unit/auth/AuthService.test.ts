@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { userRepository, companyRepository, passwordProvider, jwtProvider, passwordResetRepository, resendProvider, session, authMapper, sessionService, logger } = vi.hoisted(() => ({
-  userRepository: { existsByEmail: vi.fn(), findByEmail: vi.fn(), findById: vi.fn(), create: vi.fn(), verifyEmail: vi.fn() },
+  userRepository: {
+    existsByEmail: vi.fn(),
+    findByEmail: vi.fn(),
+    findById: vi.fn(),
+    create: vi.fn(),
+    verifyEmail: vi.fn(),
+    incrementFailedLogin: vi.fn().mockResolvedValue(1),
+    lockUser: vi.fn(),
+  },
   companyRepository: { findByName: vi.fn(), findById: vi.fn(), create: vi.fn() },
   passwordProvider: { compare: vi.fn(), hash: vi.fn() },
   jwtProvider: { generateAccessToken: vi.fn(), generateRefreshToken: vi.fn(), verifyRefreshToken: vi.fn(), generateResetPasswordToken: vi.fn(), verifyResetPasswordToken: vi.fn(), generateEmailVerificationToken: vi.fn(), verifyEmailVerificationToken: vi.fn() },
@@ -114,6 +122,17 @@ describe("AuthService.register", () => {
     expect(session.endSession).toHaveBeenCalledOnce();
     expect(resendProvider.send).not.toHaveBeenCalled();
   });
+
+  it("não aborta transação após commit quando o welcome falha", async () => {
+    jwtProvider.generateEmailVerificationToken.mockImplementation(() => {
+      throw new Error("email secret missing");
+    });
+    await expect(AuthService.register(registerDto)).resolves.toMatchObject({
+      tokens: { accessToken: "access-token" },
+    });
+    expect(session.commitTransaction).toHaveBeenCalledOnce();
+    expect(session.abortTransaction).not.toHaveBeenCalled();
+  });
 });
 
 describe("AuthService.login e refresh", () => {
@@ -139,6 +158,14 @@ describe("AuthService.login e refresh", () => {
     userRepository.findByEmail.mockResolvedValue(makeUser());
     passwordProvider.compare.mockResolvedValue(false);
     await expect(AuthService.login({ email: "user@example.com", password: "wrong" })).rejects.toMatchObject({ statusCode: HttpStatus.UNAUTHORIZED });
+    expect(userRepository.incrementFailedLogin).toHaveBeenCalledWith(userId);
+    userRepository.incrementFailedLogin.mockResolvedValue(5);
+    passwordProvider.compare.mockResolvedValue(false);
+    await expect(AuthService.login({ email: "user@example.com", password: "wrong" })).rejects.toMatchObject({ statusCode: HttpStatus.UNAUTHORIZED });
+    expect(userRepository.lockUser).toHaveBeenCalledWith(
+      userId,
+      expect.any(Date),
+    );
     passwordProvider.compare.mockResolvedValue(true);
     for (const extra of [{ isActive: false }, { lockUntil: new Date(Date.now() + 60_000) }, { emailVerified: false }]) {
       userRepository.findByEmail.mockResolvedValue(makeUser(extra));

@@ -103,12 +103,18 @@ class UserRepository {
   /**
    * Incrementa tentativas de login.
    */
-  public async incrementFailedLogin(id: string): Promise<void> {
-    await User.findOneAndUpdate({ _id: id, deletedAt: null }, {
-      $inc: {
-        failedLoginAttempts: 1,
+  public async incrementFailedLogin(id: string): Promise<number> {
+    const doc = await User.findOneAndUpdate(
+      { _id: id, deletedAt: null },
+      {
+        $inc: {
+          failedLoginAttempts: 1,
+        },
       },
-    });
+      { new: true },
+    ).select("failedLoginAttempts");
+
+    return doc?.failedLoginAttempts ?? 0;
   }
 
   /**

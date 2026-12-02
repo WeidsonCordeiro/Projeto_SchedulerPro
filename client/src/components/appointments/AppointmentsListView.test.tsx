@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { DateTime } from "luxon";
 import { describe, expect, it, vi } from "vitest";
 import AppointmentsListView from "./AppointmentsListView";
 import type { Appointment } from "../../types/appointment";
@@ -18,6 +19,16 @@ function makeAppointment(overrides: Partial<Appointment> = {}): Appointment {
     createdAt: "2026-07-01T10:00:00.000Z",
     updatedAt: "2026-07-01T10:00:00.000Z",
     ...overrides,
+  };
+}
+
+/** Instantes futuros relativos a DateTime.now() para cenários que exigem Editar. */
+function futureAppointmentTimes(): { startAt: string; endAt: string } {
+  const start = DateTime.now().plus({ days: 30 }).toUTC();
+  const end = start.plus({ minutes: 30 });
+  return {
+    startAt: start.toISO()!,
+    endAt: end.toISO()!,
   };
 }
 
@@ -91,7 +102,7 @@ describe("AppointmentsListView", () => {
 
     expect(screen.getByText("Nenhum agendamento encontrado")).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: /cadastrar primeiro agendamento/i }),
+      screen.getByRole("button", { name: /registar primeiro agendamento/i }),
     );
     expect(onCreate).toHaveBeenCalled();
   });
@@ -101,7 +112,7 @@ describe("AppointmentsListView", () => {
 
     expect(screen.getByText("Nenhum agendamento encontrado")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /cadastrar primeiro agendamento/i }),
+      screen.queryByRole("button", { name: /registar primeiro agendamento/i }),
     ).not.toBeInTheDocument();
   });
 
@@ -124,7 +135,9 @@ describe("AppointmentsListView", () => {
   });
 
   it("invokes edit, status and delete callbacks from the action row", () => {
-    const { onEdit, onStatusAction, onDeleteRequest } = renderList();
+    const { onEdit, onStatusAction, onDeleteRequest } = renderList({
+      appointments: [makeAppointment(futureAppointmentTimes())],
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
     expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: "appt1" }));
@@ -137,6 +150,86 @@ describe("AppointmentsListView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
     expect(onDeleteRequest).toHaveBeenCalledWith(expect.objectContaining({ id: "appt1" }));
+  });
+
+  it("shows Confirmar before startAt and removes it when uiNowISO advances past start", () => {
+    const appointment = makeAppointment({
+      startAt: "2026-09-10T12:00:00.000Z",
+      endAt: "2026-09-10T12:30:00.000Z",
+      status: "scheduled",
+    });
+    const { rerender } = renderList({
+      appointments: [appointment],
+      uiNowISO: "2026-09-10T11:59:00.000Z",
+    });
+
+    expect(screen.getByRole("button", { name: "Confirmar" })).toBeInTheDocument();
+    expect(screen.queryByText(/horário deste agendamento já foi ultrapassado/i)).not.toBeInTheDocument();
+
+    rerender(
+      <AppointmentsListView
+        {...{
+          isLoading: false,
+          loadError: null,
+          onRetry: vi.fn(),
+          appointments: [appointment],
+          timezone: "Europe/Lisbon",
+          clientNames,
+          serviceNames,
+          employeeNames,
+          canCreate: true,
+          canUpdate: true,
+          canStatus: true,
+          canDelete: true,
+          pendingStatusAction: null,
+          onCreate: vi.fn(),
+          onViewDetails: vi.fn(),
+          onEdit: vi.fn(),
+          onStatusAction: vi.fn(),
+          onDeleteRequest: vi.fn(),
+          uiNowISO: "2026-09-10T12:00:01.000Z",
+        }}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Confirmar" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/horário deste agendamento já foi ultrapassado/i),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps Confirmar when uiNowISO equals startAt", () => {
+    renderList({
+      appointments: [
+        makeAppointment({
+          startAt: "2026-09-10T12:00:00.000Z",
+          endAt: "2026-09-10T12:30:00.000Z",
+          status: "scheduled",
+        }),
+      ],
+      uiNowISO: "2026-09-10T12:00:00.000Z",
+    });
+
+    expect(screen.getByRole("button", { name: "Confirmar" })).toBeInTheDocument();
+  });
+
+  it("hides Confirmar but keeps Cancelar for past scheduled appointments", () => {
+    renderList({
+      appointments: [
+        makeAppointment({
+          startAt: "2026-07-15T09:00:00.000Z",
+          endAt: "2026-07-15T09:30:00.000Z",
+          status: "scheduled",
+        }),
+      ],
+    });
+
+    expect(screen.queryByRole("button", { name: "Confirmar" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/horário deste agendamento já foi ultrapassado/i),
+    ).toBeInTheDocument();
   });
 
   it("shows Visualizar instead of Editar for past appointments", () => {
@@ -169,6 +262,7 @@ describe("AppointmentsListView", () => {
 
   it("disables action buttons and shows Aguarde for the pending status action", () => {
     renderList({
+      appointments: [makeAppointment(futureAppointmentTimes())],
       pendingStatusAction: { id: "appt1", action: "confirm" },
     });
 

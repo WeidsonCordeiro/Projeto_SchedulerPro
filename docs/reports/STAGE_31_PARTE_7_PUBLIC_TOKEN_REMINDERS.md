@@ -10,7 +10,7 @@ Enviar os lembretes de 24h e 2h com o mesmo link público já recebido pelo clie
 
 O `ReminderService` executa depois da criação e recebe os appointments futuros, antes de claim/lease, template, envio pelo dispatcher e marcação de enviado. Ele só tinha acesso ao hash, que não permite recuperar o token. Os templates de reminder compartilham layout. O scheduler roda a cada 60 segundos, tem catch-up após restart, claim/lease atômico, TTL de 10 minutos, janela de tolerância configurada e cálculo de datas no timezone da empresa.
 
-Arquivos e evidências examinados: `PublicAppointmentTokenProvider.ts`, `Appointment.model.ts`, `AppointmentRepository.ts`, `AppointmentService.ts`, `ReminderService.ts`, `ReminderScheduler.ts`, `NotificationDispatcher.ts`, `public-manage-url.ts`, templates de appointment e reminder, testes de token/repository/appointments/reminder/dispatcher, `STAGE-31-PART-6-PUBLIC-BOOKING-EMAILS-REPORT.md`, e relatórios anteriores das Partes 2 e 5.
+Arquivos e evidências examinados: `PublicAppointmentTokenProvider.ts`, `Appointment.model.ts`, `AppointmentRepository.ts`, `AppointmentService.ts`, `ReminderService.ts`, `ReminderScheduler.ts`, `NotificationDispatcher.ts`, `public-manage-url.ts`, templates de appointment e reminder, testes de token/repository/appointments/reminder/dispatcher, [`archive/root-stages/STAGE-31-PART-6-PUBLIC-BOOKING-EMAILS-REPORT.md`](archive/root-stages/STAGE-31-PART-6-PUBLIC-BOOKING-EMAILS-REPORT.md), e relatórios anteriores das Partes 2 e 5.
 
 ## Problema arquitetural
 

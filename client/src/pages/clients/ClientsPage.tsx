@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { CACHE_KEYS } from "../../cache/cacheKeys";
+import { fetchWithCache, invalidateCacheKey } from "../../cache/queryCache";
 import clientsApi from "../../api/endpoints/clients.api";
+import { DEFAULT_DATA_STALE_MS } from "../../config/dataCache";
 import { getApiError, getPageLoadErrorPresentation } from "../../api/errors";
 import ClientForm from "../../components/clients/ClientForm";
 import DeleteClientModal from "../../components/clients/DeleteClientModal";
@@ -34,12 +37,20 @@ export default function ClientsPage() {
   const [deletingClient, setDeletingClient] = useState<Client | null>(null);
   const [invitingClient, setInvitingClient] = useState<Client | null>(null);
 
-  const loadClients = useCallback(async () => {
+  const loadClients = useCallback(async (options?: { force?: boolean }) => {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const response = await clientsApi.getClients();
-      setClients(response.data ?? []);
+      const { data } = await fetchWithCache(
+        CACHE_KEYS.clientsList,
+        DEFAULT_DATA_STALE_MS,
+        async () => {
+          const response = await clientsApi.getClients();
+          return response.data ?? [];
+        },
+        { force: options?.force },
+      );
+      setClients(data);
     } catch (error) {
       const presentation = getPageLoadErrorPresentation(
         getApiError(error),
@@ -54,6 +65,11 @@ export default function ClientsPage() {
 
   useEffect(() => {
     void loadClients();
+  }, [loadClients]);
+
+  const reloadClientsAfterMutation = useCallback(() => {
+    invalidateCacheKey(CACHE_KEYS.clientsList);
+    void loadClients({ force: true });
   }, [loadClients]);
 
   function openCreate() {
@@ -79,13 +95,13 @@ export default function ClientsPage() {
     );
     setFormOpen(false);
     setEditingClient(null);
-    void loadClients();
+    reloadClientsAfterMutation();
   }
 
   function handleDeleted() {
     setSuccessMessage("Cliente excluído com sucesso.");
     setDeletingClient(null);
-    void loadClients();
+    reloadClientsAfterMutation();
   }
 
   function handleInviteSent(email: string) {
@@ -191,8 +207,8 @@ export default function ClientsPage() {
 
       {!isLoading && !loadError && clients.length === 0 && (
         <EmptyState
-          title="Nenhum cliente cadastrado."
-          description="Você ainda não possui clientes. Cadastre seu primeiro cliente para começar a criar agendamentos."
+          title="Nenhum cliente registado."
+          description="Ainda não tem clientes. Registe o primeiro cliente para começar a criar agendamentos."
           action={
             canCreate && (
               <button
@@ -200,7 +216,7 @@ export default function ClientsPage() {
                 className="btn btn-primary"
                 onClick={openCreate}
               >
-                Cadastrar primeiro cliente
+                Registar primeiro cliente
               </button>
             )
           }
@@ -210,8 +226,10 @@ export default function ClientsPage() {
       {!isLoading && !loadError && clients.length > 0 && (
         <>
           <div
-            className="card table-card mt-3 d-none d-md-block"
+            className="card table-card mt-3 d-none d-xl-block"
             data-testid="clients-list-desktop"
+            role="region"
+            aria-label="Lista de clientes"
           >
             <div className="table-responsive">
               <table className="table table-hover align-middle">
@@ -262,9 +280,59 @@ export default function ClientsPage() {
             </div>
           </div>
 
-          <div
+          <section
+            className="entity-list-tablet d-none d-md-block d-xl-none mt-3"
+            data-testid="clients-list-tablet"
+            aria-label="Lista de clientes"
+          >
+            {clients.map((client) => (
+              <div key={client.id} className="card entity-tablet-card">
+                <div className="card-body py-3">
+                  <div className="entity-tablet-card-head">
+                    <ImageAvatar
+                      image={client.avatar}
+                      name={client.name}
+                      size="sm"
+                      shape="rounded"
+                      alt=""
+                    />
+                    <div className="entity-tablet-card-main">
+                      <div className="entity-tablet-card-title-row">
+                        <strong className="d-block entity-tablet-card-name">
+                          {client.name}
+                        </strong>
+                        {client.isActive ? (
+                          <span className="badge text-bg-success flex-shrink-0">
+                            Ativo
+                          </span>
+                        ) : (
+                          <span className="badge text-bg-secondary flex-shrink-0">
+                            Inativo
+                          </span>
+                        )}
+                      </div>
+                      <p className="entity-tablet-card-email mb-2">
+                        {client.email ?? "—"}
+                      </p>
+                      <p className="entity-tablet-card-phone mb-0 small">
+                        {client.phone}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                {clientActionsVisible && (
+                  <div className="card-footer bg-transparent border-top-0 pt-0">
+                    {renderClientRowActions(client)}
+                  </div>
+                )}
+              </div>
+            ))}
+          </section>
+
+          <section
             className="entity-list-mobile d-md-none mt-3"
             data-testid="clients-list-mobile"
+            aria-label="Lista de clientes"
           >
             {clients.map((client) => (
               <div key={client.id} className="card">
@@ -298,7 +366,7 @@ export default function ClientsPage() {
                 )}
               </div>
             ))}
-          </div>
+          </section>
         </>
       )}
 

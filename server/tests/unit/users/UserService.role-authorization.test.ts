@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { userRepository, companyRepository, passwordProvider, resendProvider, jwtProvider, userMapper } = vi.hoisted(() => ({
-  userRepository: { existsByEmail: vi.fn(), create: vi.fn(), findById: vi.fn(), update: vi.fn() },
+  userRepository: {
+    existsByEmail: vi.fn(),
+    create: vi.fn(),
+    findById: vi.fn(),
+    update: vi.fn(),
+    softDelete: vi.fn(),
+    activate: vi.fn(),
+    deactivate: vi.fn(),
+  },
   companyRepository: { findById: vi.fn() },
   passwordProvider: { hash: vi.fn() },
   resendProvider: { send: vi.fn() },
@@ -75,6 +83,67 @@ describe("UserService - autorização por hierarquia", () => {
 
   it("bloqueia ADMIN alterando role para CLIENT com 403 (conta órfã)", async () => {
     await expect(UserService.update(targetId, { role: Role.CLIENT }, companyId, "507f1f77bcf86cd799439099", Role.ADMIN)).rejects.toMatchObject({ statusCode: HttpStatus.FORBIDDEN });
+    expect(userRepository.update).not.toHaveBeenCalled();
+  });
+
+  it("bloqueia ADMIN a alterar o e-mail do OWNER", async () => {
+    userRepository.findById.mockResolvedValue({
+      ...target,
+      role: Role.OWNER,
+    });
+    await expect(
+      UserService.update(
+        targetId,
+        { email: "hijack@example.com" },
+        companyId,
+        "507f1f77bcf86cd799439099",
+        Role.ADMIN,
+      ),
+    ).rejects.toMatchObject({ statusCode: HttpStatus.FORBIDDEN });
+    expect(userRepository.update).not.toHaveBeenCalled();
+  });
+
+  it("bloqueia ADMIN a desativar o OWNER", async () => {
+    userRepository.findById.mockResolvedValue({
+      ...target,
+      role: Role.OWNER,
+    });
+    await expect(
+      UserService.deactivate(targetId, companyId, Role.ADMIN),
+    ).rejects.toMatchObject({ statusCode: HttpStatus.FORBIDDEN });
+    expect(userRepository.deactivate).not.toHaveBeenCalled();
+  });
+
+  it("permite OWNER a desativar um ADMIN", async () => {
+    userRepository.findById.mockResolvedValue({
+      ...target,
+      role: Role.ADMIN,
+    });
+    userRepository.deactivate.mockResolvedValue({
+      ...target,
+      role: Role.ADMIN,
+      isActive: false,
+    });
+    await expect(
+      UserService.deactivate(targetId, companyId, Role.OWNER),
+    ).resolves.toBeTruthy();
+    expect(userRepository.deactivate).toHaveBeenCalledWith(targetId);
+  });
+
+  it("bloqueia ADMIN a alterar outro ADMIN", async () => {
+    userRepository.findById.mockResolvedValue({
+      ...target,
+      role: Role.ADMIN,
+    });
+    await expect(
+      UserService.update(
+        targetId,
+        { name: "Outro nome" },
+        companyId,
+        "507f1f77bcf86cd799439099",
+        Role.ADMIN,
+      ),
+    ).rejects.toMatchObject({ statusCode: HttpStatus.FORBIDDEN });
     expect(userRepository.update).not.toHaveBeenCalled();
   });
 });

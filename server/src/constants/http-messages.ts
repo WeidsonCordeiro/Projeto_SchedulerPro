@@ -64,6 +64,8 @@ export const HttpMessages = {
   COMPANY_CREATED: "Empresa criada com sucesso.",
   COMPANY_UPDATED: "Empresa atualizada com sucesso.",
   COMPANY_REMOVED: "Empresa removida com sucesso.",
+  COMPANY_DELETE_BLOCKED_OPEN_APPOINTMENTS:
+    "Não é possível eliminar a empresa enquanto existirem agendamentos futuros ou em curso. Conclua ou cancele esses agendamentos antes de continuar.",
   COMPANY_ACTIVATED: "Empresa ativada com sucesso.",
   COMPANY_DEACTIVATED: "Empresa desativada com sucesso.",
   COMPANY_ALREADY_EXISTS: "Já existe uma empresa com este nome.",
@@ -144,6 +146,10 @@ export const HttpMessages = {
     "Não é possível alterar o status deste agendamento.",
   STATUS_UPDATE_FAILED: "Não foi possível atualizar o status do agendamento.",
   APPOINTMENT_START_IN_PAST: "Não é possível agendar em um horário que já passou.",
+  APPOINTMENT_CONFIRM_START_PASSED:
+    "O horário deste agendamento já foi ultrapassado. Não é possível confirmá-lo. Aguarda o processamento automático.",
+  APPOINTMENT_UPDATE_FIELD_NOT_ALLOWED:
+    "Este perfil não pode alterar cliente, serviço ou funcionário do agendamento.",
 
   /*Agendamento público (sem autenticação)*/
   TOO_MANY_REQUESTS:

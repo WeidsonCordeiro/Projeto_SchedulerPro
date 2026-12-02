@@ -74,6 +74,10 @@ import SessionService from "./SessionService";
 import { ErrorCode } from "../../../constants/error-codes";
 import { assertUserMayAuthenticateAgainstCompany } from "../utils/assert-company-active-for-auth";
 import { assertUserIsActiveForAccess } from "../utils/assert-user-access-active";
+import {
+  LOGIN_LOCKOUT_MS,
+  MAX_FAILED_LOGIN_ATTEMPTS,
+} from "../../../constants/login-lockout";
 
 class AuthService {
   private readonly userRepository = UserRepository;
@@ -105,6 +109,7 @@ class AuthService {
     await this.validateCompany(dto.company.name);
 
     const session = await mongoose.startSession();
+    let transactionCommitted = false;
 
     try {
       session.startTransaction();
@@ -114,17 +119,20 @@ class AuthService {
       const user = await this.createOwner(dto, company, session);
 
       await session.commitTransaction();
+      transactionCommitted = true;
 
-      await this.sendWelcomeEmail(user, company);
+      await this.sendWelcomeEmail(user, company, dto.password);
 
-      return this.authenticateWithSession(user);
+      return await this.authenticateWithSession(user);
     } catch (error) {
       Logger.error("Erro ao registar usuário.", {
         name: dto.name,
         email: dto.email,
         company: dto.company.name,
       });
-      await session.abortTransaction();
+      if (!transactionCommitted) {
+        await session.abortTransaction();
+      }
       throw error;
     } finally {
       await session.endSession();
@@ -138,9 +146,9 @@ class AuthService {
 
     const user = await this.findUserByEmail(dto.email);
 
-    await this.validatePassword(dto.password, user.passwordHash, dto.email);
-
     this.validateUserStatus(user);
+
+    await this.validatePassword(dto.password, user);
 
     await this.assertCompanyAllowsAuthentication(user);
 
@@ -307,15 +315,19 @@ class AuthService {
 
   private async validatePassword(
     password: string,
-    passwordHash: string,
-    email: string,
+    user: UserDocument,
   ): Promise<void> {
-    const valid = await this.passwordProvider.compare(password, passwordHash);
+    const valid = await this.passwordProvider.compare(
+      password,
+      user.passwordHash,
+    );
 
     if (!valid) {
       Logger.security(HttpMessages.INVALID_CREDENTIALS, {
-        email,
+        email: user.email,
       });
+
+      await this.recordFailedLoginAttempt(user.id);
 
       throw new AppError(
         HttpMessages.INVALID_CREDENTIALS,
@@ -324,7 +336,24 @@ class AuthService {
     }
 
     Logger.auth(HttpMessages.PASSWORD_VALID, {
-      email,
+      email: user.email,
+    });
+  }
+
+  private async recordFailedLoginAttempt(userId: string): Promise<void> {
+    const attempts = await this.userRepository.incrementFailedLogin(userId);
+
+    if (attempts < MAX_FAILED_LOGIN_ATTEMPTS) {
+      return;
+    }
+
+    const lockUntil = new Date(Date.now() + LOGIN_LOCKOUT_MS);
+    await this.userRepository.lockUser(userId, lockUntil);
+
+    Logger.security(HttpMessages.ACCOUNT_LOCKED, {
+      userId,
+      attempts,
+      lockUntil: lockUntil.toISOString(),
     });
   }
 
@@ -595,26 +624,28 @@ class AuthService {
   private async sendWelcomeEmail(
     user: UserDocument,
     company: CompanyDocument,
+    plainPassword?: string,
   ): Promise<void> {
-    const loginUrl = `${env.frontend.FRONTEND_URL}/login`;
-
-    const verificationToken = this.jwtProvider.generateEmailVerificationToken({
-      userId: user.id,
-      companyId: user.companyId.toString(),
-      role: user.role,
-      type: TokenType.EMAIL_VERIFICATION,
-    });
-
-    const verificationUrl = `${env.frontend.FRONTEND_URL}/verify-email?token=${verificationToken}`;
-
-    const html = welcomeTemplate({
-      name: user.name,
-      companyName: company.name,
-      loginUrl,
-      verificationUrl,
-    });
-
     try {
+      const loginUrl = `${env.frontend.FRONTEND_URL}/login`;
+
+      const verificationToken = this.jwtProvider.generateEmailVerificationToken({
+        userId: user.id,
+        companyId: user.companyId.toString(),
+        role: user.role,
+        type: TokenType.EMAIL_VERIFICATION,
+      });
+
+      const verificationUrl = `${env.frontend.FRONTEND_URL}/verify-email?token=${verificationToken}`;
+
+      const html = welcomeTemplate({
+        name: user.name,
+        companyName: company.name,
+        loginUrl,
+        verificationUrl,
+        ...(plainPassword ? { temporaryPassword: plainPassword } : {}),
+      });
+
       await this.resendProvider.send({
         to: user.email,
         subject: "Bem-vindo ao SchedulerPro",

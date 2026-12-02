@@ -3,6 +3,7 @@ import {
   APPOINTMENT_ACTION_LABELS,
   APPOINTMENT_ACTION_SUCCESS_MESSAGES,
   APPOINTMENT_STATUS_BADGE_CLASS,
+  APPOINTMENT_STATUS_PROGRESS_BAR_CLASS,
   APPOINTMENT_STATUS_LABELS,
   getAppointmentStatusActions,
 } from "./appointmentStatus";
@@ -33,6 +34,12 @@ describe("appointmentStatus", () => {
     });
   });
 
+  it("provides a progress bar class for every status", () => {
+    ALL_STATUSES.forEach((status) => {
+      expect(APPOINTMENT_STATUS_PROGRESS_BAR_CLASS[status]).toMatch(/^bg-/);
+    });
+  });
+
   it("exposes labels for every status action", () => {
     expect(APPOINTMENT_ACTION_LABELS).toEqual({
       confirm: "Confirmar",
@@ -53,6 +60,36 @@ describe("appointmentStatus", () => {
       "confirm",
       "cancel",
     ]);
+  });
+
+  it("omits confirm for scheduled appointments whose startAt is in the past", () => {
+    expect(
+      getAppointmentStatusActions(
+        "scheduled",
+        "2026-09-10T11:00:00.000Z",
+        "2026-09-10T12:00:00.000Z",
+      ),
+    ).toEqual(["cancel"]);
+  });
+
+  it("keeps confirm for scheduled appointments still in the future", () => {
+    expect(
+      getAppointmentStatusActions(
+        "scheduled",
+        "2026-09-10T13:00:00.000Z",
+        "2026-09-10T12:00:00.000Z",
+      ),
+    ).toEqual(["confirm", "cancel"]);
+  });
+
+  it("keeps confirm for scheduled appointments when startAt equals now", () => {
+    expect(
+      getAppointmentStatusActions(
+        "scheduled",
+        "2026-09-10T12:00:00.000Z",
+        "2026-09-10T12:00:00.000Z",
+      ),
+    ).toEqual(["confirm", "cancel"]);
   });
 
   it("allows complete, cancel and no-show for confirmed appointments", () => {

@@ -20,6 +20,8 @@ import { env } from "./config/env";
 import Database from "./providers/database";
 import Logger from "./providers/logger";
 import ReminderScheduler from "./modules/reminders/scheduler/ReminderScheduler";
+import AppointmentExpirationScheduler from "./modules/appointments/scheduler/AppointmentExpirationScheduler";
+import { resolveTrustProxy } from "./config/resolveTrustProxy";
 
 let server: ReturnType<typeof app.listen>;
 
@@ -35,9 +37,18 @@ async function startServer() {
      * (catch-up após indisponibilidade) e depois periodicamente.
      */
     ReminderScheduler.start();
+    AppointmentExpirationScheduler.start();
 
     server = app.listen(env.app.PORT, () => {
       Logger.success(`API iniciada na porta ${env.app.PORT}`);
+      if (
+        env.app.NODE_ENV === "production" &&
+        resolveTrustProxy(process.env.TRUST_PROXY) === false
+      ) {
+        Logger.warn(
+          "TRUST_PROXY não definido: rate limits e req.ip usam o endereço do proxy.",
+        );
+      }
     });
   } catch (error) {
     Logger.error(error as Error);
@@ -53,6 +64,8 @@ async function shutdown(signal: string): Promise<void> {
   Logger.system(`Recebido sinal ${signal}. Encerrando aplicação...`);
 
   try {
+    await AppointmentExpirationScheduler.stop();
+
     if (server) {
       await new Promise<void>((resolve, reject) => {
         server.close((err) => {

@@ -18,6 +18,8 @@ const REQUIRED_ENV_VARIABLES = [
   "MONGO_URI",
   "JWT_SECRET",
   "REFRESH_SECRET",
+  "RESET_PASSWORD_SECRET",
+  "EMAIL_VERIFICATION_SECRET",
   "PUBLIC_APPOINTMENT_TOKEN_ENCRYPTION_KEYS",
   "PUBLIC_APPOINTMENT_TOKEN_ENCRYPTION_ACTIVE_VERSION",
 ] as const;
@@ -140,4 +142,21 @@ export function validateEnv(): void {
   }
 
   validatePublicAppointmentTokenEncryption();
+  validateAppointmentExpirationInterval();
+}
+
+function validateAppointmentExpirationInterval(): void {
+  const raw = process.env.APPOINTMENT_EXPIRATION_INTERVAL_MS;
+
+  if (!raw?.trim()) {
+    return;
+  }
+
+  const intervalMs = Number(raw.trim());
+
+  if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
+    fail(
+      "A variável APPOINTMENT_EXPIRATION_INTERVAL_MS deve ser um número positivo.",
+    );
+  }
 }

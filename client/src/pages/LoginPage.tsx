@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../store";
 import {
   clearSessionExpirationMessage,
@@ -20,12 +20,15 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginPage() {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
   const isLoading = useAppSelector((state) => state.auth.isLoading);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const sessionExpirationMessage = useAppSelector(
     (state) => state.auth.sessionExpirationMessage
@@ -41,13 +44,23 @@ export default function LoginPage() {
     }
   }, [sessionExpirationMessage, dispatch]);
 
+  useEffect(() => {
+    const fromState = (location.state as { successMessage?: string } | null)
+      ?.successMessage;
+    if (!fromState) {
+      return;
+    }
+    setSuccessMessage(fromState);
+    navigate(location.pathname, { replace: true, state: {} });
+  }, [location.pathname, location.state, navigate]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
 
     const errors: FieldErrors = {
       email: validateEmail(email),
-      password: password ? undefined : "A senha é obrigatória.",
+      password: password ? undefined : "A palavra-passe é obrigatória.",
     };
     setFieldErrors(errors);
 
@@ -80,6 +93,12 @@ export default function LoginPage() {
       <div className="col-12">
         <h1 className="h3 mb-3">Entrar</h1>
 
+        {successMessage && (
+          <div className="alert alert-success" role="alert">
+            {successMessage}
+          </div>
+        )}
+
         {errorMessage && (
           <div className="alert alert-danger" role="alert">
             {errorMessage}
@@ -108,7 +127,7 @@ export default function LoginPage() {
 
           <div className="mb-3">
             <label htmlFor="login-password" className="form-label">
-              Senha
+              Palavra-passe
             </label>
             <input
               id="login-password"
@@ -146,7 +165,7 @@ export default function LoginPage() {
 
         <div className="mt-3 text-center">
           <div className="d-flex justify-content-center gap-3">
-            <Link to="/forgot-password">Esqueceu a senha?</Link>
+            <Link to="/forgot-password">Esqueceu a palavra-passe?</Link>
             <span className="text-muted">|</span>
             <Link to="/register">Criar conta</Link>
           </div>

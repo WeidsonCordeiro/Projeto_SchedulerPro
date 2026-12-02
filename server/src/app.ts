@@ -28,8 +28,14 @@ import router from "./routes";
 import { requestIdMiddleware } from "./middlewares/request-id.middleware";
 import { notFoundMiddleware } from "./middlewares/notFound.middleware";
 import { errorMiddleware } from "./middlewares/error.middleware";
+import { resolveTrustProxy } from "./config/resolveTrustProxy";
 
 const app = express();
+
+const trustProxy = resolveTrustProxy(process.env.TRUST_PROXY);
+if (trustProxy !== false) {
+  app.set("trust proxy", trustProxy);
+}
 
 /**
  * Segurança HTTP
