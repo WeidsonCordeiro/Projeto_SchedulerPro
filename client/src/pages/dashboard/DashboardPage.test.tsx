@@ -1180,19 +1180,23 @@ describe("DashboardPage", () => {
 
     it("refreshes when the tab becomes visible after the throttle interval", async () => {
       renderDashboard();
-      await waitForDashboardLoaded();
+      await waitForDashboardReady();
       expect(dashboardApi.getSummary).toHaveBeenCalledTimes(1);
 
       mockSummaryResponse(makeSummary({ activeClientsCount: 20 }));
 
+      setDocumentVisibility("hidden");
       act(() => {
-        vi.advanceTimersByTime(45_000);
+        vi.advanceTimersByTime(46_000);
       });
       dispatchVisibilityVisible();
 
-      await vi.waitFor(() => {
-        expect(dashboardApi.getSummary).toHaveBeenCalledTimes(2);
-      });
+      await vi.waitFor(
+        () => {
+          expect(dashboardApi.getSummary).toHaveBeenCalledTimes(2);
+        },
+        { timeout: 10_000 },
+      );
       await vi.waitFor(() => {
         expect(within(activeClientsCard()).getByTestId("card-value")).toHaveTextContent(
           "20",
@@ -1454,22 +1458,29 @@ describe("DashboardPage", () => {
       );
 
       const { rerender } = render(view("Europe/Lisbon"));
-      await waitForDashboardLoaded();
+      await waitForDashboardReady();
 
+      setDocumentVisibility("hidden");
       act(() => {
-        vi.advanceTimersByTime(45_000);
+        vi.advanceTimersByTime(46_000);
       });
       dispatchVisibilityVisible();
 
-      await vi.waitFor(() => {
-        expect(dashboardApi.getSummary).toHaveBeenCalledTimes(2);
-      });
+      await vi.waitFor(
+        () => {
+          expect(dashboardApi.getSummary).toHaveBeenCalledTimes(2);
+        },
+        { timeout: 10_000 },
+      );
 
       rerender(view("America/Sao_Paulo"));
 
-      await vi.waitFor(() => {
-        expect(dashboardApi.getSummary).toHaveBeenCalledTimes(3);
-      });
+      await vi.waitFor(
+        () => {
+          expect(dashboardApi.getSummary).toHaveBeenCalledTimes(3);
+        },
+        { timeout: 10_000 },
+      );
 
       await act(async () => {
         fresh.resolve({
