@@ -1264,7 +1264,7 @@ describe("DashboardPage", () => {
         .mockImplementationOnce(() => hanging.promise);
 
       renderDashboard();
-      await waitForDashboardLoaded();
+      await waitForDashboardReady();
 
       act(() => {
         vi.advanceTimersByTime(45_000);
@@ -1291,7 +1291,7 @@ describe("DashboardPage", () => {
 
     it("waits for the full 45 second throttle before another automatic refresh", async () => {
       renderDashboard();
-      await waitForDashboardLoaded();
+      await waitForDashboardReady();
 
       act(() => {
         vi.advanceTimersByTime(44_999);
@@ -1306,6 +1306,9 @@ describe("DashboardPage", () => {
 
       await vi.waitFor(() => {
         expect(dashboardApi.getSummary).toHaveBeenCalledTimes(2);
+      });
+      await act(async () => {
+        await Promise.resolve();
       });
     });
 
