@@ -202,24 +202,6 @@
   min-width: 0;
   opacity: 0.92;
 }
-.calendar-week-event--minimal {
-  gap: 0;
-  line-height: 1.08;
-  padding: 0.1rem 0.2rem;
-}
-.calendar-week-event--minimal .calendar-event-time {
-  font-size: 0.6rem;
-}
-.calendar-week-event--minimal .calendar-event-client {
-  font-size: 0.62rem;
-  line-height: 1.05;
-}
-.calendar-week-event--compact .calendar-event-time {
-  font-size: 0.62rem;
-}
-.calendar-week-event--compact .calendar-event-client {
-  font-size: 0.68rem;
-}
 .calendar-week-event--comfortable .calendar-event-client {
   font-size: 0.72rem;
 }
@@ -399,7 +381,17 @@
   z-index: 4;
 }
 .week-calendar-time-body {
+  align-items: stretch;
   min-width: 0;
+}
+.week-calendar .calendar-week-day-column {
+  box-sizing: border-box;
+}
+.day-calendar .day-calendar-time-body {
+  align-items: stretch;
+}
+.day-calendar .calendar-day-column {
+  box-sizing: border-box;
 }
 .week-calendar-day-headers,
 .week-calendar-time-body {
@@ -441,40 +433,51 @@
     var(--calendar-event-padding-inline) !important;
 }
 
-/* Evita que flex: 1 1 auto no cliente encolha a zero em slots baixos (hora→nome→serviço). */
-.week-calendar
-  .calendar-time-grid-event-anchor
-  .calendar-week-event
-  .calendar-event-time,
-.week-calendar
-  .calendar-time-grid-event-anchor
-  .calendar-week-event
-  .calendar-event-client,
-.week-calendar
-  .calendar-time-grid-event-anchor
-  .calendar-week-event
-  .calendar-event-service,
-.day-calendar
-  .calendar-time-grid-event-anchor
-  .calendar-week-event
-  .calendar-event-time,
-.day-calendar
-  .calendar-time-grid-event-anchor
-  .calendar-week-event
-  .calendar-event-client,
-.day-calendar
-  .calendar-time-grid-event-anchor
-  .calendar-week-event
-  .calendar-event-service {
-  flex: 0 0 auto;
-  min-height: 0;
-}
-
 .week-calendar .calendar-time-grid-event-anchor:focus-visible,
 .day-calendar .calendar-time-grid-event-anchor:focus-visible {
   outline: 2px solid var(--sp-primary);
   outline-offset: 1px;
   z-index: 11;
+}
+
+/* Grelha horária (Semana/Dia): mesmo pill do mês (comfortable), altura = duração. */
+.week-calendar .calendar-time-grid-event-anchor .calendar-week-event--time-grid,
+.day-calendar .calendar-time-grid-event-anchor .calendar-week-event--time-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  justify-content: flex-start;
+  min-height: 0;
+}
+
+.week-calendar
+  .calendar-time-grid-event-anchor
+  .calendar-week-event--time-grid
+  .calendar-event-time,
+.week-calendar
+  .calendar-time-grid-event-anchor
+  .calendar-week-event--time-grid
+  .calendar-event-client,
+.week-calendar
+  .calendar-time-grid-event-anchor
+  .calendar-week-event--time-grid
+  .calendar-event-service,
+.day-calendar
+  .calendar-time-grid-event-anchor
+  .calendar-week-event--time-grid
+  .calendar-event-time,
+.day-calendar
+  .calendar-time-grid-event-anchor
+  .calendar-week-event--time-grid
+  .calendar-event-client,
+.day-calendar
+  .calendar-time-grid-event-anchor
+  .calendar-week-event--time-grid
+  .calendar-event-service {
+  flex: 0 0 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* --- Grelha do formulário (AppointmentCalendar.tsx) --- */

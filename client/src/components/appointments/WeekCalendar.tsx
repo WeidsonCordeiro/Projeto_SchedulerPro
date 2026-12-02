@@ -11,7 +11,11 @@ import {
 import { computeNowLineTopPx } from "../../config/calendarNowLine";
 import { useAppSelector } from "../../store";
 import { selectCompanyTimezone } from "../../store/slices/companySlice";
-import { useTimeGridHourHeightPx } from "../../config/calendarTimeGridLayout";
+import {
+  computeTimeGridEventRects,
+  timeGridEventAnchorTierClass,
+  useTimeGridHourHeightPx,
+} from "../../config/calendarTimeGridLayout";
 import CalendarNowLine from "./CalendarNowLine";
 import CalendarTimeGridEvent from "./CalendarTimeGridEvent";
 import type { Appointment } from "../../types/appointment";
@@ -78,6 +82,16 @@ export default function WeekCalendar({
     return list;
   }, [hourRange]);
 
+  const gridHeightPx = hours.length * hourHeight;
+
+  const timeGridLayoutPerDay = useMemo(
+    () =>
+      layoutPerDay.map((layout) =>
+        computeTimeGridEventRects(layout, gridHeightPx, hourHeight),
+      ),
+    [layoutPerDay, gridHeightPx, hourHeight],
+  );
+
   const handleSlotClick = useCallback(
     (dateKey: string, hour: number) => {
       // Horários que já passaram não iniciam a criação; agendamentos do
@@ -127,6 +141,7 @@ export default function WeekCalendar({
 
             {dayKeys.map((dk, dayIdx) => {
           const layout = layoutPerDay[dayIdx];
+          const timeGridLayout = timeGridLayoutPerDay[dayIdx];
           const isToday = dk === todayKeyInternal;
           const nowLineTop =
             isToday
@@ -142,7 +157,12 @@ export default function WeekCalendar({
             <div
               key={dk}
               className={`border-start calendar-week-day-column ${isToday ? "calendar-week-day-column-today" : ""}`}
-              style={{ position: "relative" }}
+              style={{
+                position: "relative",
+                minHeight: timeGridLayout.contentHeightPx,
+                paddingBottom: timeGridLayout.paddingBottomPx,
+                boxSizing: "border-box",
+              }}
             >
               {/* Hour grid lines */}
               {hours.map((h) => (
@@ -172,16 +192,18 @@ export default function WeekCalendar({
               {layout.map((item) => {
                 const colWidth = 100 / item.totalColumns;
                 const left = item.column * colWidth;
-                const topPx = (item.topPercent / 100) * (hours.length * hourHeight);
-                const heightPx = Math.max(
-                  (item.heightPercent / 100) * (hours.length * hourHeight),
-                  24,
-                );
+                const rect =
+                  timeGridLayout.rectsByAppointmentId.get(item.appointment.id) ??
+                  null;
+                if (!rect) {
+                  return null;
+                }
+                const { topPx, heightPx } = rect;
 
                 return (
                   <div
                     key={item.appointment.id}
-                    className="position-absolute calendar-time-grid-event-anchor"
+                    className={`position-absolute calendar-time-grid-event-anchor ${timeGridEventAnchorTierClass(heightPx)}`}
                     style={{
                       top: topPx,
                       left: `${left}%`,

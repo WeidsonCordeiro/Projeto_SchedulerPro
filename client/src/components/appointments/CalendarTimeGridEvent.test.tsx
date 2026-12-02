@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import CalendarTimeGridEvent, {
   shouldShowTimeGridStatusText,
-  TIME_GRID_STATUS_TEXT_MIN_PX,
 } from "./CalendarTimeGridEvent";
 import type { Appointment } from "../../types/appointment";
 
@@ -31,46 +30,39 @@ const baseProps = {
 };
 
 describe("shouldShowTimeGridStatusText", () => {
-  it("is false below expanded threshold", () => {
-    expect(shouldShowTimeGridStatusText(TIME_GRID_STATUS_TEXT_MIN_PX - 1)).toBe(
-      false,
-    );
-  });
-
-  it("is true at or above expanded threshold", () => {
-    expect(shouldShowTimeGridStatusText(TIME_GRID_STATUS_TEXT_MIN_PX)).toBe(
-      true,
-    );
+  it("is always false on the time grid (month parity)", () => {
+    expect(shouldShowTimeGridStatusText(30)).toBe(false);
+    expect(shouldShowTimeGridStatusText(90)).toBe(false);
   });
 });
 
 describe("CalendarTimeGridEvent", () => {
-  it("uses start time only and month-aligned comfortable surface", () => {
+  it("uses month comfortable surface for 15 min (≈30px)", () => {
     const { container } = render(
-      <CalendarTimeGridEvent {...baseProps} heightPx={24} />,
+      <CalendarTimeGridEvent {...baseProps} heightPx={30} />,
     );
-    const time = container.querySelector(".calendar-event-time");
-    expect(time?.textContent).toMatch(/10:00/);
-    expect(time?.textContent).not.toMatch(/–/);
     const block = container.querySelector(".calendar-week-event");
     expect(block).toHaveClass("calendar-week-event--comfortable");
-    expect(block).toHaveClass("calendar-item");
-    expect(block).not.toHaveClass("calendar-week-event--minimal");
+    expect(block).toHaveClass("calendar-week-event--time-grid");
+    expect(block).not.toHaveClass("calendar-week-event--density-compact");
   });
 
-  it("always shows client and service like month pills", () => {
-    render(<CalendarTimeGridEvent {...baseProps} heightPx={24} />);
+  it("shows time, client and service for all heights", () => {
+    render(<CalendarTimeGridEvent {...baseProps} heightPx={30} />);
+    expect(screen.getByText(/10:00/)).toBeInTheDocument();
     expect(screen.getByText("Maria Silva")).toBeInTheDocument();
     expect(screen.getByText("Corte de cabelo")).toBeInTheDocument();
     expect(screen.getByText("Agendado", { selector: ".visually-hidden" })).toBeInTheDocument();
   });
 
-  it("shows status text in tall blocks only", () => {
+  it("does not show status text on tall blocks", () => {
     const { container } = render(
       <CalendarTimeGridEvent {...baseProps} heightPx={80} />,
     );
-    expect(screen.getByText("Agendado", { selector: ".calendar-event-status" })).toBeInTheDocument();
-    expect(container.querySelector(".calendar-week-event--comfortable")).not.toBeNull();
+    expect(screen.queryByText("Agendado", { selector: ".calendar-event-status" })).toBeNull();
+    expect(
+      container.querySelector(".calendar-week-event--density-expanded-with-status"),
+    ).toBeNull();
   });
 
   it("applies service background without status stripe classes", () => {
@@ -102,7 +94,7 @@ describe("CalendarTimeGridEvent", () => {
       <CalendarTimeGridEvent
         {...baseProps}
         clientName={longClient}
-        heightPx={40}
+        heightPx={62}
       />,
     );
     const block = container.querySelector(".calendar-week-event");

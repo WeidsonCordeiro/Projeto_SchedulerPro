@@ -4,6 +4,8 @@ export interface AppointmentCalendarEventBodyProps {
   clientLabel: string;
   serviceLabel: string;
   statusLabel: string;
+  showClient?: boolean;
+  showService?: boolean;
   showStatusText?: boolean;
 }
 
@@ -12,13 +14,23 @@ export default function AppointmentCalendarEventBody({
   clientLabel,
   serviceLabel,
   statusLabel,
+  showClient = true,
+  showService = true,
   showStatusText = false,
 }: AppointmentCalendarEventBodyProps) {
   return (
     <>
       <span className="calendar-event-time text-truncate d-block">{timeLabel}</span>
-      <span className="calendar-event-client text-truncate d-block">{clientLabel}</span>
-      <span className="calendar-event-service text-truncate d-block">{serviceLabel}</span>
+      {showClient ? (
+        <span className="calendar-event-client text-truncate d-block">{clientLabel}</span>
+      ) : (
+        <span className="visually-hidden">{clientLabel}</span>
+      )}
+      {showService ? (
+        <span className="calendar-event-service text-truncate d-block">{serviceLabel}</span>
+      ) : (
+        <span className="visually-hidden">{serviceLabel}</span>
+      )}
       {showStatusText ? (
         <span className="calendar-event-status text-truncate d-block">{statusLabel}</span>
       ) : (
@@ -28,6 +40,6 @@ export default function AppointmentCalendarEventBody({
   );
 }
 
-/** Classes de superfície alinhadas à pill do mês (tier comfortable). */
+/** Tier comfortable na grelha do mês (pills). */
 export const APPOINTMENT_CALENDAR_EVENT_SURFACE_CLASS =
   "calendar-week-event calendar-week-event--comfortable";
