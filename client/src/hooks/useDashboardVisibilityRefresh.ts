@@ -34,12 +34,10 @@ export function useDashboardVisibilityRefresh({
   const onRefreshRef = useRef(onRefresh);
   onRefreshRef.current = onRefresh;
 
-  useEffect(() => {
-    if (wasInitialLoadingRef.current && !isInitialLoading) {
-      lastAutoRefreshAtRef.current = Date.now();
-    }
-    wasInitialLoadingRef.current = isInitialLoading;
-  }, [isInitialLoading]);
+  if (wasInitialLoadingRef.current && !isInitialLoading) {
+    lastAutoRefreshAtRef.current = Date.now();
+  }
+  wasInitialLoadingRef.current = isInitialLoading;
 
   const tryAutoRefresh = useCallback(() => {
     if (!enabled || isInitialLoading) {

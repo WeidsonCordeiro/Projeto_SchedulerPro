@@ -10,7 +10,11 @@ import { formatWeekdayDate } from "../../config/appointmentTime";
 import { computeNowLineTopPx } from "../../config/calendarNowLine";
 import { useAppSelector } from "../../store";
 import { selectCompanyTimezone } from "../../store/slices/companySlice";
-import { useTimeGridHourHeightPx } from "../../config/calendarTimeGridLayout";
+import {
+  computeTimeGridEventRects,
+  timeGridEventAnchorTierClass,
+  useTimeGridHourHeightPx,
+} from "../../config/calendarTimeGridLayout";
 import CalendarNowLine from "./CalendarNowLine";
 import CalendarTimeGridEvent from "./CalendarTimeGridEvent";
 import type { Appointment } from "../../types/appointment";
@@ -75,6 +79,13 @@ export default function DayCalendar({
     return list;
   }, [hourRange]);
 
+  const gridHeightPx = hours.length * hourHeight;
+
+  const timeGridLayout = useMemo(
+    () => computeTimeGridEventRects(layout, gridHeightPx, hourHeight),
+    [layout, gridHeightPx, hourHeight],
+  );
+
   const nowLineTop = useMemo(() => {
     if (!isToday) return null;
     return computeNowLineTopPx(
@@ -119,7 +130,12 @@ export default function DayCalendar({
         {/* Day column */}
         <div
           className={`flex-grow-1 border-start calendar-day-column ${isToday ? "calendar-day-column-today" : ""}`}
-          style={{ position: "relative" }}
+          style={{
+            position: "relative",
+            minHeight: timeGridLayout.contentHeightPx,
+            paddingBottom: timeGridLayout.paddingBottomPx,
+            boxSizing: "border-box",
+          }}
         >
           {/* Hour grid lines */}
           {hours.map((h) => (
@@ -149,16 +165,18 @@ export default function DayCalendar({
           {layout.map((item) => {
             const colWidth = 100 / item.totalColumns;
             const left = item.column * colWidth;
-            const topPx = (item.topPercent / 100) * (hours.length * hourHeight);
-            const heightPx = Math.max(
-              (item.heightPercent / 100) * (hours.length * hourHeight),
-              24,
-            );
+            const rect =
+              timeGridLayout.rectsByAppointmentId.get(item.appointment.id) ??
+              null;
+            if (!rect) {
+              return null;
+            }
+            const { topPx, heightPx } = rect;
 
             return (
               <div
                 key={item.appointment.id}
-                className="position-absolute calendar-time-grid-event-anchor"
+                className={`position-absolute calendar-time-grid-event-anchor ${timeGridEventAnchorTierClass(heightPx)}`}
                 style={{
                   top: topPx,
                   left: `${left}%`,
