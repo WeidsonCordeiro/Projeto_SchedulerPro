@@ -233,7 +233,7 @@ export function formatBookingDuration(minutes: number): string {
 function parseInCompanyZone(iso: string, timezone?: string | null) {
   return timezone && timezone.length > 0
     ? DateTime.fromISO(iso, { zone: timezone, locale: "pt" })
-    : DateTime.fromISO(iso, { locale: "pt" });
+    : DateTime.fromISO(iso, { setZone: true, locale: "pt" });
 }
 
 /**
