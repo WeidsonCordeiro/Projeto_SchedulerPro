@@ -246,11 +246,14 @@ async function waitForDashboardLoaded() {
   await screen.findByRole("heading", { name: "Resumo do dia" });
 }
 
-/** Garante carga inicial concluída (UI + 1.ª getSummary) antes de refresh O5. */
-async function waitForDashboardReady() {
+/**
+ * Garante carga inicial concluída (UI + 1.ª getSummary + isLoading false) antes
+ * de refresh O5. Testes que avançam Date fake devem usar ready, não só loaded.
+ */
+async function waitForDashboardReady(expectedSummaryCalls = 1) {
   await waitForDashboardLoaded();
   await waitFor(() => {
-    expect(dashboardApi.getSummary).toHaveBeenCalledTimes(1);
+    expect(dashboardApi.getSummary).toHaveBeenCalledTimes(expectedSummaryCalls);
   });
   await act(async () => {
     await Promise.resolve();
@@ -1157,7 +1160,7 @@ describe("DashboardPage", () => {
     it("reloads summary after unmount and remount when cache is stale", async () => {
       mockSummaryResponse(makeSummary({ activeClientsCount: 5 }));
       const { unmount } = renderDashboard();
-      await waitForDashboardLoaded();
+      await waitForDashboardReady();
       expect(within(activeClientsCard()).getByTestId("card-value")).toHaveTextContent(
         "5",
       );
@@ -1170,7 +1173,7 @@ describe("DashboardPage", () => {
 
       mockSummaryResponse(makeSummary({ activeClientsCount: 99 }));
       renderDashboard();
-      await waitForDashboardLoaded();
+      await waitForDashboardReady(2);
 
       expect(dashboardApi.getSummary).toHaveBeenCalledTimes(2);
       expect(within(activeClientsCard()).getByTestId("card-value")).toHaveTextContent(
@@ -1206,7 +1209,7 @@ describe("DashboardPage", () => {
 
     it("does not refresh on visibility when cache is still fresh", async () => {
       renderDashboard();
-      await waitForDashboardLoaded();
+      await waitForDashboardReady();
 
       act(() => {
         vi.advanceTimersByTime(10_000);
@@ -1222,7 +1225,7 @@ describe("DashboardPage", () => {
 
     it("does not refresh when visibility becomes hidden", async () => {
       renderDashboard();
-      await waitForDashboardLoaded();
+      await waitForDashboardReady();
 
       setDocumentVisibility("hidden");
       act(() => {
@@ -1518,7 +1521,7 @@ describe("DashboardPage", () => {
     it("removes the visibility listener when the page unmounts", async () => {
       const removeSpy = vi.spyOn(document, "removeEventListener");
       const { unmount } = renderDashboard();
-      await waitForDashboardLoaded();
+      await waitForDashboardReady();
 
       unmount();
 
@@ -1564,7 +1567,7 @@ describe("DashboardPage", () => {
     it("releases the in-flight guard after refresh failure so a later refresh can run", async () => {
       mockSummaryResponse(makeSummary({ activeClientsCount: 3 }));
       renderDashboard();
-      await waitForDashboardLoaded();
+      await waitForDashboardReady();
 
       vi.mocked(dashboardApi.getSummary).mockRejectedValueOnce(
         httpError(500, { message: "Erro interno do servidor." }),
@@ -1575,7 +1578,10 @@ describe("DashboardPage", () => {
       });
       dispatchVisibilityVisible();
 
-      await vi.waitFor(() => {
+      await waitFor(() => {
+        expect(dashboardApi.getSummary).toHaveBeenCalledTimes(2);
+      });
+      await waitFor(() => {
         expect(screen.getByTestId("dashboard-refresh-warning")).toBeInTheDocument();
       });
 
@@ -1586,7 +1592,10 @@ describe("DashboardPage", () => {
       });
       dispatchVisibilityVisible();
 
-      await vi.waitFor(() => {
+      await waitFor(() => {
+        expect(dashboardApi.getSummary).toHaveBeenCalledTimes(3);
+      });
+      await waitFor(() => {
         expect(within(activeClientsCard()).getByTestId("card-value")).toHaveTextContent(
           "8",
         );
