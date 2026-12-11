@@ -89,15 +89,22 @@ async function performSessionRefresh(): Promise<RefreshResult> {
     }
     return "ok";
   } catch (error) {
-    // 401 no refresh = sessão definitivamente expirada/inválida. Grava o
-    // feedback amigável (com base no code do backend, ou no fallback) no
-    // Redux ANTES de limpar a sessão, para que a LoginPage o exiba após o
-    // redirect. Qualquer outro erro (403, 5xx, rede) é tratado como falha
-    // transitória e NÃO encerra a sessão.
+    // 401 no refresh = sessão definitivamente expirada/inválida (ou visitante
+    // anónimo no bootstrap). Grava feedback amigável no Redux ANTES de limpar a
+    // sessão quando há código de expiração ou havia sessão no cliente; anónimo
+    // sem code (ex.: sem cookie de refresh) não recebe mensagem falsa no login.
+    // Qualquer outro erro (403, 5xx, rede) é falha transitória e NÃO encerra.
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       const code = error.response.data?.code;
-      const message = getSessionExpiryMessage(code) ?? DEFAULT_SESSION_EXPIRY_MESSAGE;
-      store.dispatch(setSessionExpirationMessage(message));
+      const auth = store.getState().auth;
+      const hadClientSession = auth.isAuthenticated || auth.user != null;
+      const mappedMessage = getSessionExpiryMessage(code);
+      const message =
+        mappedMessage ??
+        (hadClientSession ? DEFAULT_SESSION_EXPIRY_MESSAGE : null);
+      if (message) {
+        store.dispatch(setSessionExpirationMessage(message));
+      }
       return "expired";
     }
     return "error";
