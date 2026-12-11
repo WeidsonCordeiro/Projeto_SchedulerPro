@@ -725,6 +725,50 @@ describe("apiClient session interceptor", () => {
     );
   });
 
+  it("does not set a session message when anonymous bootstrap gets 401 on /auth/me and refresh", async () => {
+    let refreshCalls = 0;
+
+    useAdapter(async (config) => {
+      if (config.url === "/auth/refresh") {
+        refreshCalls += 1;
+        return ko(config, 401, "Refresh Token inválido.");
+      }
+      if (config.url === "/auth/me") {
+        return ko(config, 401, "Não autorizado.");
+      }
+      return ok(config, { success: true, message: "ok", data: null });
+    });
+
+    await expect(apiClient.get("/auth/me")).rejects.toMatchObject({
+      response: { status: 401 },
+    });
+
+    expect(refreshCalls).toBe(1);
+    expectLoggedOut();
+    expect(store.getState().auth.sessionExpirationMessage).toBeNull();
+  });
+
+  it("sets a session message on bootstrap when refresh 401 includes a session code", async () => {
+    useAdapter(async (config) => {
+      if (config.url === "/auth/refresh") {
+        return ko(config, 401, "Sessão inválida.", "INVALID_SESSION");
+      }
+      if (config.url === "/auth/me") {
+        return ko(config, 401, "Não autorizado.");
+      }
+      return ok(config, { success: true, message: "ok", data: null });
+    });
+
+    await expect(apiClient.get("/auth/me")).rejects.toMatchObject({
+      response: { status: 401 },
+    });
+
+    expectLoggedOut();
+    expect(store.getState().auth.sessionExpirationMessage).toBe(
+      getSessionExpiryMessage("INVALID_SESSION"),
+    );
+  });
+
   it("dispatches the friendly inatividade message on SESSION_IDLE_TIMEOUT", async () => {
     seedAuthenticated();
     seedCompany();
