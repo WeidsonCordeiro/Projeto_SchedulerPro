@@ -8,11 +8,14 @@ import {
   isSlotHourInPast,
   WEEKDAYS_SHORT,
 } from "../../config/appointmentCalendar";
-import { computeNowLineTopPx } from "../../config/calendarNowLine";
+import { computeNowLineTopPxWithHourHeights } from "../../config/calendarNowLine";
 import { useAppSelector } from "../../store";
 import { selectCompanyTimezone } from "../../store/slices/companySlice";
 import {
-  computeTimeGridEventRects,
+  computeTimeGridEventRectsWithHourHeights,
+  resolveWeekHourHeightsPx,
+  stackWeekDayLayout,
+  sumHourHeightsPx,
   timeGridEventAnchorTierClass,
   useTimeGridHourHeightPx,
 } from "../../config/calendarTimeGridLayout";
@@ -82,14 +85,53 @@ export default function WeekCalendar({
     return list;
   }, [hourRange]);
 
-  const gridHeightPx = hours.length * hourHeight;
+  const layoutPerDayNormalized = useMemo(
+    () => layoutPerDay.map((layout) => stackWeekDayLayout(layout)),
+    [layoutPerDay],
+  );
+
+  const hourHeightsPx = useMemo(
+    () =>
+      resolveWeekHourHeightsPx(
+        layoutPerDay,
+        hourRange.startHour,
+        hourRange.endHour,
+        hourHeight,
+      ),
+    [layoutPerDay, hourRange, hourHeight],
+  );
+
+  const gridHeightPx = sumHourHeightsPx(hourHeightsPx);
 
   const timeGridLayoutPerDay = useMemo(
     () =>
-      layoutPerDay.map((layout) =>
-        computeTimeGridEventRects(layout, gridHeightPx, hourHeight),
+      layoutPerDayNormalized.map((layout) =>
+        computeTimeGridEventRectsWithHourHeights(
+          layout,
+          hourHeightsPx,
+          hourRange.startHour,
+          hourRange.endHour,
+          hourHeight,
+        ),
       ),
-    [layoutPerDay, gridHeightPx, hourHeight],
+    [
+      layoutPerDayNormalized,
+      hourHeightsPx,
+      hourRange.startHour,
+      hourRange.endHour,
+      hourHeight,
+    ],
+  );
+
+  const todayNowLineTop = useMemo(
+    () =>
+      computeNowLineTopPxWithHourHeights(
+        timezone,
+        hourRange.startHour,
+        hourHeightsPx,
+        hourHeight,
+      ),
+    [timezone, hourRange.startHour, hourHeightsPx, hourHeight],
   );
 
   const handleSlotClick = useCallback(
@@ -128,11 +170,11 @@ export default function WeekCalendar({
 
           <div className="week-calendar-time-body">
             <div className="calendar-time-gutter">
-          {hours.map((h) => (
+          {hours.map((h, hourIdx) => (
             <div
               key={h}
               className="text-end pe-2 text-muted small"
-              style={{ height: hourHeight }}
+              style={{ height: hourHeightsPx[hourIdx] }}
             >
               {String(h).padStart(2, "0")}:00
             </div>
@@ -140,18 +182,10 @@ export default function WeekCalendar({
         </div>
 
             {dayKeys.map((dk, dayIdx) => {
-          const layout = layoutPerDay[dayIdx];
+          const layout = layoutPerDayNormalized[dayIdx];
           const timeGridLayout = timeGridLayoutPerDay[dayIdx];
           const isToday = dk === todayKeyInternal;
-          const nowLineTop =
-            isToday
-              ? computeNowLineTopPx(
-                  timezone,
-                  hourRange.startHour,
-                  hourRange.endHour,
-                  hourHeight,
-                )
-              : null;
+          const nowLineTop = isToday ? todayNowLineTop : null;
 
           return (
             <div
@@ -165,12 +199,12 @@ export default function WeekCalendar({
               }}
             >
               {/* Hour grid lines */}
-              {hours.map((h) => (
+              {hours.map((h, hourIdx) => (
                 <div
                   key={h}
                   className="border-bottom week-slot"
                   style={{
-                    height: hourHeight,
+                    height: hourHeightsPx[hourIdx],
                     cursor: isSlotHourInPast(dk, h, timezone)
                       ? "default"
                       : "pointer",
@@ -190,24 +224,26 @@ export default function WeekCalendar({
 
               {/* Appointment blocks */}
               {layout.map((item) => {
-                const colWidth = 100 / item.totalColumns;
-                const left = item.column * colWidth;
                 const rect =
                   timeGridLayout.rectsByAppointmentId.get(item.appointment.id) ??
                   null;
                 if (!rect) {
                   return null;
                 }
-                const { topPx, heightPx } = rect;
+                const { topPx, heightPx, layoutMode, isMonthPackLast } = rect;
+                const monthPackClass =
+                  layoutMode === "monthPack"
+                    ? ` calendar-time-grid-event-anchor--month-pack${isMonthPackLast ? " calendar-time-grid-event-anchor--month-pack-last" : ""}`
+                    : "";
 
                 return (
                   <div
                     key={item.appointment.id}
-                    className={`position-absolute calendar-time-grid-event-anchor ${timeGridEventAnchorTierClass(heightPx)}`}
+                    className={`position-absolute calendar-time-grid-event-anchor ${timeGridEventAnchorTierClass(heightPx)}${monthPackClass}`}
                     style={{
                       top: topPx,
-                      left: `${left}%`,
-                      width: `${colWidth}%`,
+                      left: 0,
+                      width: "100%",
                       height: heightPx,
                       zIndex: 10,
                     }}

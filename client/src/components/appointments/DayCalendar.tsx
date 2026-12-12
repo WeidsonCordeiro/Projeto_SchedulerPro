@@ -11,7 +11,9 @@ import { computeNowLineTopPx } from "../../config/calendarNowLine";
 import { useAppSelector } from "../../store";
 import { selectCompanyTimezone } from "../../store/slices/companySlice";
 import {
+  collapseDenseDayLayout,
   computeTimeGridEventRects,
+  resolveDenseTimeGridHourHeightPx,
   timeGridEventAnchorTierClass,
   useTimeGridHourHeightPx,
 } from "../../config/calendarTimeGridLayout";
@@ -79,11 +81,26 @@ export default function DayCalendar({
     return list;
   }, [hourRange]);
 
-  const gridHeightPx = hours.length * hourHeight;
+  const layoutNormalized = useMemo(
+    () => collapseDenseDayLayout(layout),
+    [layout],
+  );
+
+  const effectiveHourHeight = useMemo(
+    () => resolveDenseTimeGridHourHeightPx(hourHeight, [layout]),
+    [hourHeight, layout],
+  );
+
+  const gridHeightPx = hours.length * effectiveHourHeight;
 
   const timeGridLayout = useMemo(
-    () => computeTimeGridEventRects(layout, gridHeightPx, hourHeight),
-    [layout, gridHeightPx, hourHeight],
+    () =>
+      computeTimeGridEventRects(
+        layoutNormalized,
+        gridHeightPx,
+        effectiveHourHeight,
+      ),
+    [layoutNormalized, gridHeightPx, effectiveHourHeight],
   );
 
   const nowLineTop = useMemo(() => {
@@ -92,9 +109,9 @@ export default function DayCalendar({
       timezone,
       hourRange.startHour,
       hourRange.endHour,
-      hourHeight,
+      effectiveHourHeight,
     );
-  }, [isToday, timezone, hourRange, hourHeight]);
+  }, [isToday, timezone, hourRange, effectiveHourHeight]);
 
   const handleSlotClick = useCallback(
     (hour: number) => {
@@ -120,7 +137,7 @@ export default function DayCalendar({
             <div
               key={h}
               className="text-end pe-2 text-muted small"
-              style={{ height: hourHeight }}
+              style={{ height: effectiveHourHeight }}
             >
               {String(h).padStart(2, "0")}:00
             </div>
@@ -143,7 +160,7 @@ export default function DayCalendar({
               key={h}
               className="border-bottom day-slot"
               style={{
-                height: hourHeight,
+                height: effectiveHourHeight,
                 cursor: isSlotHourInPast(currentDateKey, h, timezone)
                   ? "default"
                   : "pointer",
@@ -162,7 +179,7 @@ export default function DayCalendar({
           {nowLineTop != null && <CalendarNowLine topPx={nowLineTop} />}
 
           {/* Appointment blocks */}
-          {layout.map((item) => {
+          {layoutNormalized.map((item) => {
             const colWidth = 100 / item.totalColumns;
             const left = item.column * colWidth;
             const rect =
