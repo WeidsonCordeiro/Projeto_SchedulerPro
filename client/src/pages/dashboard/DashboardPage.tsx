@@ -397,7 +397,7 @@ export default function DashboardPage() {
     onSuccess: refreshSummaryAfterStatus,
   });
 
-  const uiNowISO = useAppointmentsUiTick();
+  const uiNowISO = useAppointmentsUiTick(canStatus);
 
   const clientNames = useMemo(
     () => new Map(clients.map((c) => [c.id, c.name])),

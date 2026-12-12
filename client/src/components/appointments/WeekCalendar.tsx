@@ -15,7 +15,6 @@ import {
   computeTimeGridEventRectsWithHourHeights,
   resolveWeekHourHeightsPx,
   stackWeekDayLayout,
-  sumHourHeightsPx,
   timeGridEventAnchorTierClass,
   useTimeGridHourHeightPx,
 } from "../../config/calendarTimeGridLayout";
@@ -100,8 +99,6 @@ export default function WeekCalendar({
       ),
     [layoutPerDay, hourRange, hourHeight],
   );
-
-  const gridHeightPx = sumHourHeightsPx(hourHeightsPx);
 
   const timeGridLayoutPerDay = useMemo(
     () =>
