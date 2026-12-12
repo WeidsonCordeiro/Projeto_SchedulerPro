@@ -1128,6 +1128,27 @@ button,
   .dashboard-agenda-card .dashboard-table {
     table-layout: fixed;
   }
+  .dashboard-agenda-card .dashboard-agenda-actions-col {
+    width: 17rem;
+  }
+  .dashboard-agenda-card .dashboard-agenda-actions-cell {
+    min-width: 17rem;
+  }
+}
+
+.dashboard-agenda-table-actions {
+  max-width: 16rem;
+}
+
+.dashboard-appointment-mobile-panel .dashboard-agenda-mobile-actions {
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 0.5rem;
+}
+
+.dashboard-appointment-mobile-panel .dashboard-agenda-mobile-actions .btn {
+  justify-content: center;
+  width: 100%;
 }
 
 .status-badge-80 {
@@ -1160,11 +1181,17 @@ button,
     overflow-wrap: anywhere;
     word-break: break-word;
   }
-  .dashboard-agenda-card .dashboard-table th:last-child,
-  .dashboard-agenda-card .dashboard-table td:last-child {
+  .dashboard-agenda-card .dashboard-table th:last-child:not(.dashboard-agenda-actions-cell),
+  .dashboard-agenda-card .dashboard-table td:last-child:not(.dashboard-agenda-actions-cell) {
     min-width: 5.75rem;
     white-space: nowrap;
     width: 1%;
+  }
+  .dashboard-agenda-card .dashboard-agenda-actions-cell {
+    min-width: 16.5rem;
+    white-space: normal;
+    vertical-align: top;
+    width: auto;
   }
   .dashboard-agenda-card .status-badge-80 {
     display: inline-block;
@@ -1187,6 +1214,37 @@ button,
   border: 1px solid var(--sp-border);
   border-radius: 0.65rem;
   overflow: hidden;
+}
+
+.dashboard-appointment-mobile-item--next {
+  border-color: var(--bs-warning);
+  box-shadow: 0 0 0 1px rgba(var(--bs-warning-rgb), 0.35);
+}
+
+.dashboard-agenda-row--next {
+  --bs-table-bg: rgba(var(--bs-warning-rgb), 0.08);
+  --bs-table-hover-bg: rgba(var(--bs-warning-rgb), 0.12);
+}
+
+.dashboard-next-badge {
+  font-size: 0.65rem;
+  vertical-align: middle;
+}
+
+.appointment-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.day-mobile-agenda-entry {
+  margin-bottom: 0.65rem;
+}
+
+.day-mobile-agenda-entry--next {
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 2px rgba(var(--bs-warning-rgb), 0.45);
+  padding: 0.2rem;
 }
 
 .dashboard-appointment-mobile-row {

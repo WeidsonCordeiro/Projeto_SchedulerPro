@@ -397,7 +397,10 @@
 .week-calendar-time-body {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: var(--calendar-time-gutter-width) repeat(7, minmax(0, 1fr));
+  grid-template-columns: var(--calendar-time-gutter-width) repeat(
+    7,
+    minmax(7.25rem, 1fr)
+  );
   width: 100%;
 }
 .week-calendar .calendar-time-gutter {
@@ -438,6 +441,17 @@
   outline: 2px solid var(--sp-primary);
   outline-offset: 1px;
   z-index: 11;
+}
+
+.week-calendar .calendar-time-grid-event-anchor--month-pack {
+  padding-block: 0;
+  padding-inline: var(--calendar-event-cell-inset);
+}
+
+.week-calendar
+  .calendar-time-grid-event-anchor--month-pack
+  .calendar-item {
+  margin-bottom: 0;
 }
 
 /* Grelha horária (Semana/Dia): mesmo pill do mês (comfortable), altura = duração. */

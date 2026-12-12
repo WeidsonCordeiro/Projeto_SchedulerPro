@@ -1,6 +1,9 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
-import { computeNowLineTopPx } from "./calendarNowLine";
+import {
+  computeNowLineTopPx,
+  computeNowLineTopPxWithHourHeights,
+} from "./calendarNowLine";
 
 describe("computeNowLineTopPx", () => {
   it("returns null when the current time is outside the visible hour range", () => {
@@ -14,5 +17,24 @@ describe("computeNowLineTopPx", () => {
     expect(top).not.toBeNull();
     // 13:00 is halfway between 08:00 and 18:00 → half of 10 * 48px
     expect(top).toBeCloseTo(240, 1);
+  });
+});
+
+describe("computeNowLineTopPxWithHourHeights", () => {
+  it("maps clock time with fixed intra-hour scale on an expanded band", () => {
+    const baseHourHeightPx = 120;
+    const at = DateTime.fromISO("2026-12-11T22:40:00", {
+      zone: "Europe/Lisbon",
+    });
+    const hourHeightsPx = [240];
+    const top = computeNowLineTopPxWithHourHeights(
+      "Europe/Lisbon",
+      22,
+      hourHeightsPx,
+      baseHourHeightPx,
+      at,
+    );
+    expect(top).not.toBeNull();
+    expect(top).toBeCloseTo((40 / 60) * baseHourHeightPx, 1);
   });
 });

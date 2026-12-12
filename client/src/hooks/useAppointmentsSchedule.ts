@@ -172,6 +172,10 @@ export function useAppointmentsSchedule({
     [employees],
   );
 
+  const clearRelatedError = useCallback(() => {
+    setRelatedError(null);
+  }, []);
+
   return {
     appointments,
     clients,
@@ -183,6 +187,7 @@ export function useAppointmentsSchedule({
     isLoading,
     loadError,
     relatedError,
+    clearRelatedError,
     loadAppointments,
   };
 }

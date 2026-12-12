@@ -1,10 +1,13 @@
 import { useState } from "react";
+import AppointmentStatusActionButtons from "../../components/appointments/AppointmentStatusActionButtons";
 import EmptyState from "../../components/common/EmptyState";
 import type { Appointment } from "../../types/appointment";
 import {
   APPOINTMENT_STATUS_BADGE_CLASS,
   APPOINTMENT_STATUS_LABELS,
+  type AppointmentStatusAction,
 } from "../../config/appointmentStatus";
+import type { PendingAppointmentStatusAction } from "../../hooks/useAppointmentStatusActions";
 import {
   formatAppointmentTime,
   formatAppointmentDate,
@@ -19,6 +22,16 @@ interface Props {
   title: string;
   emptyMessage: string;
   listTestIdBase: string;
+  showEmployeeColumn?: boolean;
+  enableStatusActions?: boolean;
+  canStatus?: boolean;
+  nextHighlightAppointmentId?: string | null;
+  pendingStatusAction?: PendingAppointmentStatusAction | null;
+  onStatusAction?: (
+    appointment: Appointment,
+    action: AppointmentStatusAction,
+  ) => void;
+  uiNowISO?: string;
 }
 
 function nameFor(map: Map<string, string>, id: string): string {
@@ -26,6 +39,7 @@ function nameFor(map: Map<string, string>, id: string): string {
 }
 
 interface AppointmentDisplay {
+  appointment: Appointment;
   id: string;
   dateLabel: string;
   timeLabel: string;
@@ -44,6 +58,7 @@ function buildAppointmentDisplay(
   timezone?: string,
 ): AppointmentDisplay {
   return {
+    appointment: apt,
     id: apt.id,
     dateLabel: formatAppointmentDate(apt.startAt, timezone),
     timeLabel: formatAppointmentTime(apt.startAt, timezone),
@@ -55,62 +70,144 @@ function buildAppointmentDisplay(
   };
 }
 
+interface AppointmentTableProps {
+  rows: AppointmentDisplay[];
+  showEmployeeColumn: boolean;
+  showActionsColumn: boolean;
+  nextHighlightAppointmentId?: string | null;
+  canStatus: boolean;
+  pendingStatusAction: PendingAppointmentStatusAction | null;
+  onStatusAction?: (
+    appointment: Appointment,
+    action: AppointmentStatusAction,
+  ) => void;
+  uiNowISO?: string;
+}
+
 function AppointmentTable({
   rows,
-}: {
-  rows: AppointmentDisplay[];
-}) {
+  showEmployeeColumn,
+  showActionsColumn,
+  nextHighlightAppointmentId,
+  canStatus,
+  pendingStatusAction,
+  onStatusAction,
+  uiNowISO,
+}: AppointmentTableProps) {
   return (
     <div className="table-responsive">
       <table className="table table-hover align-middle mb-0 dashboard-table">
-        <colgroup>
-          <col style={{ width: "13%" }} />
-          <col style={{ width: "10%" }} />
-          <col style={{ width: "31%" }} />
-          <col style={{ width: "19%" }} />
-          <col style={{ width: "16%" }} />
-          <col style={{ width: "11%" }} />
-        </colgroup>
+        {showActionsColumn && (
+          <colgroup>
+            <col />
+            <col />
+            <col />
+            <col />
+            {showEmployeeColumn && <col />}
+            <col />
+            <col className="dashboard-agenda-actions-col" />
+          </colgroup>
+        )}
         <thead className="table-light">
           <tr>
             <th scope="col">Dia</th>
             <th scope="col">Horário</th>
             <th scope="col">Cliente</th>
             <th scope="col">Serviço</th>
-            <th scope="col">Profissional</th>
+            {showEmployeeColumn && <th scope="col">Profissional</th>}
             <th scope="col">Status</th>
+            {showActionsColumn && (
+              <th scope="col" className="dashboard-agenda-actions-cell">
+                Ações
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <td className="text-nowrap">{row.dateLabel}</td>
-              <td className="text-nowrap">{row.timeLabel}</td>
-              <td>{row.clientLabel}</td>
-              <td>{row.serviceLabel}</td>
-              <td>{row.employeeLabel}</td>
-              <td>
-                <span
-                  className={`badge status-badge-80 ${row.statusBadgeClass}`}
-                >
-                  {row.statusLabel}
-                </span>
-              </td>
-            </tr>
-          ))}
+          {rows.map((row) => {
+            const isNext = row.id === nextHighlightAppointmentId;
+            const pending =
+              pendingStatusAction?.id === row.id
+                ? pendingStatusAction.action
+                : null;
+
+            return (
+              <tr
+                key={row.id}
+                className={isNext ? "dashboard-agenda-row--next" : undefined}
+                data-testid={
+                  isNext ? "dashboard-next-appointment-row" : undefined
+                }
+              >
+                <td className="text-nowrap">{row.dateLabel}</td>
+                <td className="text-nowrap">
+                  {row.timeLabel}
+                  {isNext && (
+                    <span className="badge text-bg-warning ms-1 dashboard-next-badge">
+                      Próximo
+                    </span>
+                  )}
+                </td>
+                <td>{row.clientLabel}</td>
+                <td>{row.serviceLabel}</td>
+                {showEmployeeColumn && <td>{row.employeeLabel}</td>}
+                <td>
+                  <span
+                    className={`badge status-badge-80 ${row.statusBadgeClass}`}
+                  >
+                    {row.statusLabel}
+                  </span>
+                </td>
+                {showActionsColumn && (
+                  <td className="dashboard-agenda-actions-cell">
+                    <AppointmentStatusActionButtons
+                      appointment={row.appointment}
+                      canStatus={canStatus}
+                      pendingAction={pending}
+                      uiNowISO={uiNowISO}
+                      size="touch"
+                      className="table-actions dashboard-agenda-table-actions"
+                      onStatusAction={(appointment, action) =>
+                        onStatusAction?.(appointment, action)
+                      }
+                    />
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
   );
 }
 
+interface AppointmentMobileListProps {
+  rows: AppointmentDisplay[];
+  listTestIdBase: string;
+  showEmployeeInPanel: boolean;
+  showStatusActions: boolean;
+  nextHighlightAppointmentId?: string | null;
+  canStatus: boolean;
+  pendingStatusAction: PendingAppointmentStatusAction | null;
+  onStatusAction?: (
+    appointment: Appointment,
+    action: AppointmentStatusAction,
+  ) => void;
+  uiNowISO?: string;
+}
+
 function AppointmentMobileList({
   rows,
   listTestIdBase,
-}: {
-  rows: AppointmentDisplay[];
-  listTestIdBase: string;
-}) {
+  showEmployeeInPanel,
+  showStatusActions,
+  nextHighlightAppointmentId,
+  canStatus,
+  pendingStatusAction,
+  onStatusAction,
+  uiNowISO,
+}: AppointmentMobileListProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const toggleRow = (id: string) => {
@@ -125,9 +222,18 @@ function AppointmentMobileList({
       {rows.map((row) => {
         const isExpanded = expandedId === row.id;
         const panelId = `${listTestIdBase}-panel-${row.id}`;
+        const isNext = row.id === nextHighlightAppointmentId;
+        const pending =
+          pendingStatusAction?.id === row.id
+            ? pendingStatusAction.action
+            : null;
 
         return (
-          <div key={row.id} className="dashboard-appointment-mobile-item">
+          <div
+            key={row.id}
+            className={`dashboard-appointment-mobile-item${isNext ? " dashboard-appointment-mobile-item--next" : ""}`}
+            data-testid={isNext ? "dashboard-next-appointment-row" : undefined}
+          >
             <button
               type="button"
               className="dashboard-appointment-mobile-row"
@@ -138,6 +244,11 @@ function AppointmentMobileList({
               <div className="dashboard-appointment-mobile-primary">
                 <span className="dashboard-appointment-mobile-time">
                   {row.timeLabel}
+                  {isNext && (
+                    <span className="badge text-bg-warning ms-1 dashboard-next-badge">
+                      Próximo
+                    </span>
+                  )}
                 </span>
                 <span className="dashboard-appointment-mobile-client">
                   {row.clientLabel}
@@ -165,9 +276,24 @@ function AppointmentMobileList({
                 <dd>{row.dateLabel}</dd>
                 <dt>Serviço</dt>
                 <dd>{row.serviceLabel}</dd>
-                <dt>Profissional</dt>
-                <dd>{row.employeeLabel}</dd>
+                {showEmployeeInPanel && (
+                  <>
+                    <dt>Profissional</dt>
+                    <dd>{row.employeeLabel}</dd>
+                  </>
+                )}
               </dl>
+              {showStatusActions && onStatusAction && (
+                <AppointmentStatusActionButtons
+                  appointment={row.appointment}
+                  canStatus={canStatus}
+                  pendingAction={pending}
+                  uiNowISO={uiNowISO}
+                  size="touch"
+                  className="table-actions dashboard-agenda-mobile-actions"
+                  onStatusAction={onStatusAction}
+                />
+              )}
             </div>
           </div>
         );
@@ -185,6 +311,13 @@ export default function DashboardAppointments({
   title,
   emptyMessage,
   listTestIdBase,
+  showEmployeeColumn = true,
+  enableStatusActions = false,
+  canStatus = false,
+  nextHighlightAppointmentId = null,
+  pendingStatusAction = null,
+  onStatusAction,
+  uiNowISO,
 }: Props) {
   const rows = appointments.map((apt) =>
     buildAppointmentDisplay(
@@ -195,6 +328,8 @@ export default function DashboardAppointments({
       timezone,
     ),
   );
+
+  const showActionsColumn = enableStatusActions && Boolean(onStatusAction);
 
   return (
     <div className="card dashboard-agenda-card table-card mb-4">
@@ -214,13 +349,32 @@ export default function DashboardAppointments({
             className="d-none d-md-block"
             data-testid={`${listTestIdBase}-desktop`}
           >
-            <AppointmentTable rows={rows} />
+            <AppointmentTable
+              rows={rows}
+              showEmployeeColumn={showEmployeeColumn}
+              showActionsColumn={showActionsColumn}
+              nextHighlightAppointmentId={nextHighlightAppointmentId}
+              canStatus={canStatus}
+              pendingStatusAction={pendingStatusAction}
+              onStatusAction={onStatusAction}
+              uiNowISO={uiNowISO}
+            />
           </div>
           <div
             className="entity-list-mobile d-md-none mt-3 px-3 pb-3"
             data-testid={`${listTestIdBase}-mobile`}
           >
-            <AppointmentMobileList rows={rows} listTestIdBase={listTestIdBase} />
+            <AppointmentMobileList
+              rows={rows}
+              listTestIdBase={listTestIdBase}
+              showEmployeeInPanel={showEmployeeColumn}
+              showStatusActions={showActionsColumn}
+              nextHighlightAppointmentId={nextHighlightAppointmentId}
+              canStatus={canStatus}
+              pendingStatusAction={pendingStatusAction}
+              onStatusAction={onStatusAction}
+              uiNowISO={uiNowISO}
+            />
           </div>
         </>
       )}

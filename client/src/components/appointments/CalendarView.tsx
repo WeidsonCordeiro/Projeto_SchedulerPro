@@ -5,6 +5,8 @@ import LoadingState from "../common/LoadingState";
 import ErrorState from "../common/ErrorState";
 import type { Appointment } from "../../types/appointment";
 import type { CalendarViewType } from "../../config/appointmentCalendar";
+import type { AppointmentStatusAction } from "../../config/appointmentStatus";
+import type { PendingAppointmentStatusAction } from "../../hooks/useAppointmentStatusActions";
 
 /** Configuração específica da vista mensal (delegada a `MonthView`). */
 export interface CalendarViewMonthConfig {
@@ -21,8 +23,17 @@ export interface CalendarViewMonthConfig {
 /** Configuração mobile/desktop das vistas Semana e Dia. */
 export interface CalendarViewTimeGridConfig {
   isMobileViewport: boolean;
+  preferOperationalDayAgenda?: boolean;
   canCreate?: boolean;
   onCreateForDay?: (dateKey: string) => void;
+  canStatus?: boolean;
+  pendingStatusAction?: PendingAppointmentStatusAction | null;
+  onStatusAction?: (
+    appointment: Appointment,
+    action: AppointmentStatusAction,
+  ) => void;
+  uiNowISO?: string;
+  nextHighlightAppointmentId?: string | null;
 }
 
 /**
@@ -131,9 +142,15 @@ export default function CalendarView({
           serviceNames={serviceNames}
           todayKey={todayKey}
           isMobileViewport={timeGridMobile}
+          preferOperationalAgenda={timeGrid?.preferOperationalDayAgenda}
           canCreate={timeGrid?.canCreate}
           onSlotClick={onSlotClick}
           onAppointmentClick={onAppointmentClick}
+          canStatus={timeGrid?.canStatus}
+          pendingStatusAction={timeGrid?.pendingStatusAction}
+          onStatusAction={timeGrid?.onStatusAction}
+          uiNowISO={timeGrid?.uiNowISO}
+          nextHighlightAppointmentId={timeGrid?.nextHighlightAppointmentId}
         />
       )}
     </div>

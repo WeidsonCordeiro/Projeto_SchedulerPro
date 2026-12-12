@@ -73,8 +73,46 @@ describe("DayView", () => {
     fireEvent.click(
       screen.getByRole("button", { name: /Agendamento Maria Silva/i }),
     );
-    expect(onAppointmentClick).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "appt1" }),
+    expect(onAppointmentClick.mock.calls[0]?.[0]).toMatchObject({ id: "appt1" });
+  });
+
+  it("uses operational day agenda on desktop when preferOperationalAgenda is set", () => {
+    const store = configureStore({
+      reducer: { company: companyReducer },
+      preloadedState: {
+        company: {
+          company: {
+            id: "c1",
+            name: "T",
+            timezone: "Europe/Lisbon",
+            isActive: true,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
+      },
+    });
+
+    const { container } = render(
+      <Provider store={store}>
+        <DayView
+          currentDateKey="2026-09-10"
+          appointments={[sampleAppointment]}
+          clientNames={new Map([["client1", "Maria Silva"]])}
+          serviceNames={new Map([["service1", "Corte de cabelo"]])}
+          todayKey="2026-09-10"
+          isMobileViewport={false}
+          preferOperationalAgenda
+          canCreate
+          onSlotClick={vi.fn()}
+          onAppointmentClick={vi.fn()}
+        />
+      </Provider>,
     );
+
+    expect(container.querySelector(".day-calendar")).toBeNull();
+    expect(
+      container.querySelector('[data-testid="day-mobile-agenda"]'),
+    ).not.toBeNull();
   });
 });

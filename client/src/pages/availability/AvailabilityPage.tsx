@@ -25,6 +25,7 @@ import type {
 } from "../../types/availability";
 import type { DayDraft } from "../../config/availabilityRules";
 import type { Employee, EmployeeRole } from "../../types/employee";
+import AutoDismissAlert from "../../components/common/AutoDismissAlert";
 import PageHeader from "../../components/common/PageHeader";
 import ErrorState from "../../components/common/ErrorState";
 import LoadingState from "../../components/common/LoadingState";
@@ -300,11 +301,10 @@ export default function AvailabilityPage() {
     <section>
       <PageHeader title="Disponibilidade" description="Defina os horários de atendimento e exceções da equipa." />
 
-      {successMessage && (
-        <div className="alert alert-success" role="alert">
-          {successMessage}
-        </div>
-      )}
+      <AutoDismissAlert
+        message={successMessage}
+        onDismiss={() => setSuccessMessage(null)}
+      />
 
       {!canListUsers && (
         <div className="alert alert-info" role="alert">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DateTime } from "luxon";
 import dashboardApi from "../../api/endpoints/dashboard.api";
 import clientsApi from "../../api/endpoints/clients.api";
 import servicesApi from "../../api/endpoints/services.api";
@@ -20,6 +21,11 @@ import {
 } from "../../cache/queryCache";
 import { DEFAULT_DATA_STALE_MS } from "../../config/dataCache";
 import { DASHBOARD_REFRESH_WARNING_MESSAGE } from "../../config/dashboardRefresh";
+import { buildAppointmentsPath } from "../../config/appointmentsDeepLink";
+import { findNextOperationalAppointmentId } from "../../config/dashboardNextAppointment";
+import { getAppointmentAbilities } from "../../config/appointmentPermissions";
+import { useAppointmentStatusActions } from "../../hooks/useAppointmentStatusActions";
+import { useAppointmentsUiTick } from "../../hooks/useAppointmentsUiTick";
 import { useDashboardVisibilityRefresh } from "../../hooks/useDashboardVisibilityRefresh";
 import { useAppSelector } from "../../store";
 import { selectCompany, selectCompanyTimezone } from "../../store/slices/companySlice";
@@ -33,6 +39,7 @@ import DashboardAppointments from "./DashboardAppointments";
 import DashboardStatusDistribution from "./DashboardStatusDistribution";
 import PageHeader from "../../components/common/PageHeader";
 import ErrorState from "../../components/common/ErrorState";
+import AutoDismissAlert from "../../components/common/AutoDismissAlert";
 import LoadingState from "../../components/common/LoadingState";
 import { Link } from "react-router-dom";
 
@@ -66,9 +73,15 @@ export default function DashboardPage() {
     CAN_LIST_EMPLOYEES_ROLES.includes(currentUser.role);
 
   const showActiveClientsKpi = currentUser?.role !== "EMPLOYEE";
+  const { canStatus } = getAppointmentAbilities(currentUser?.role ?? null);
   const kpiColClass = showActiveClientsKpi
     ? "col-12 col-md-6 col-lg-3"
     : "col-12 col-md-6 col-lg-4";
+
+  const todayDateKey = useMemo(
+    () => DateTime.now().setZone(timezone).toISODate() ?? "",
+    [timezone],
+  );
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
@@ -362,6 +375,30 @@ export default function DashboardPage() {
     },
   });
 
+  const refreshSummaryAfterStatus = useCallback(async () => {
+    try {
+      const summaryData = await fetchSummary({ force: true });
+      if (isMountedRef.current) {
+        setSummary(summaryData);
+      }
+    } catch {
+      setRefreshWarning(DASHBOARD_REFRESH_WARNING_MESSAGE);
+    }
+  }, [fetchSummary]);
+
+  const {
+    successMessage: statusSuccessMessage,
+    actionError: statusActionError,
+    setActionError: setStatusActionError,
+    setSuccessMessage: setStatusSuccessMessage,
+    pendingStatusAction,
+    handleStatusAction,
+  } = useAppointmentStatusActions({
+    onSuccess: refreshSummaryAfterStatus,
+  });
+
+  const uiNowISO = useAppointmentsUiTick(canStatus);
+
   const clientNames = useMemo(
     () => new Map(clients.map((c) => [c.id, c.name])),
     [clients],
@@ -379,6 +416,11 @@ export default function DashboardPage() {
   const upcomingAppointments: Appointment[] =
     summary?.upcomingAppointments ?? [];
 
+  const nextTodayAppointmentId = useMemo(
+    () => findNextOperationalAppointmentId(todayAppointments, uiNowISO),
+    [todayAppointments, uiNowISO],
+  );
+
   const scheduledCount = summary?.period.byStatus.scheduled ?? 0;
   const confirmedCount = summary?.period.byStatus.confirmed ?? 0;
   const activeClientsCount = summary?.activeClientsCount;
@@ -393,7 +435,7 @@ export default function DashboardPage() {
       actions={
         <Link
           className="btn btn-primary"
-          to="/appointments"
+          to={buildAppointmentsPath({ view: "day", date: todayDateKey })}
           data-testid="dashboard-open-agenda"
         >
           Abrir agenda
@@ -426,20 +468,30 @@ export default function DashboardPage() {
   return (
     <section className="dashboard-page">
       {pageHeader}
-      {refreshWarning && (
-        <div
-          className="alert alert-warning mt-3"
-          role="alert"
-          data-testid="dashboard-refresh-warning"
-        >
-          {refreshWarning}
-        </div>
-      )}
-      {relatedError && (
-        <div className="alert alert-warning mt-3" role="alert">
-          {relatedError}
-        </div>
-      )}
+      <AutoDismissAlert
+        className="mt-3"
+        message={statusSuccessMessage}
+        onDismiss={() => setStatusSuccessMessage(null)}
+      />
+      <AutoDismissAlert
+        className="mt-3"
+        message={statusActionError}
+        variant="danger"
+        onDismiss={() => setStatusActionError(null)}
+      />
+      <AutoDismissAlert
+        className="mt-3"
+        message={refreshWarning}
+        variant="warning"
+        onDismiss={() => setRefreshWarning(null)}
+        data-testid="dashboard-refresh-warning"
+      />
+      <AutoDismissAlert
+        className="mt-3"
+        message={relatedError}
+        variant="warning"
+        onDismiss={() => setRelatedError(null)}
+      />
 
       <div className="dashboard-section-heading">
         <div>
@@ -517,6 +569,15 @@ export default function DashboardPage() {
           title="Agenda do dia"
           emptyMessage="Nenhum agendamento para hoje."
           listTestIdBase="dashboard-today-agenda"
+          showEmployeeColumn={canListEmployees}
+          enableStatusActions={canStatus}
+          canStatus={canStatus}
+          nextHighlightAppointmentId={nextTodayAppointmentId}
+          pendingStatusAction={pendingStatusAction}
+          onStatusAction={(appointment, action) =>
+            void handleStatusAction(appointment, action)
+          }
+          uiNowISO={uiNowISO}
         />
         <DashboardAppointments
           appointments={upcomingAppointments}
@@ -527,6 +588,7 @@ export default function DashboardPage() {
           title="Próximos agendamentos"
           emptyMessage="Nenhum agendamento próximo."
           listTestIdBase="dashboard-upcoming-agenda"
+          showEmployeeColumn={canListEmployees}
         />
       </div>
     </section>

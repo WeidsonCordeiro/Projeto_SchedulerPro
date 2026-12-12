@@ -1,5 +1,7 @@
 import "../../styles/appointments-calendar.css";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DateTime } from "luxon";
+import { useLocation } from "react-router-dom";
 import AppointmentScheduleFilters from "../../components/appointments/AppointmentScheduleFilters";
 import {
   EMPTY_APPOINTMENT_FILTER_CRITERIA,
@@ -7,32 +9,56 @@ import {
   hasActiveFilters,
 } from "../../config/appointmentFilters";
 import type { AppointmentFilterCriteria } from "../../config/appointmentFilters";
-import appointmentsApi from "../../api/endpoints/appointments.api";
-import { getApiError, getFriendlyErrorMessage } from "../../api/errors";
 import AppointmentForm from "../../components/appointments/AppointmentForm";
 import DeleteAppointmentModal from "../../components/appointments/DeleteAppointmentModal";
 import AppointmentsListView from "../../components/appointments/AppointmentsListView";
 import AppointmentsViewSwitcher from "../../components/appointments/AppointmentsViewSwitcher";
 import CalendarView from "../../components/appointments/CalendarView";
 import { getAppointmentAbilities } from "../../config/appointmentPermissions";
-import { isInstantInPast } from "../../config/appointmentCalendar";
+import {
+  appointmentsForDay,
+  isInstantInPast,
+} from "../../config/appointmentCalendar";
+import {
+  parseAppointmentsDeepLink,
+  resolveStaffAppointmentsEntryView,
+} from "../../config/appointmentsDeepLink";
+import { findNextOperationalAppointmentId } from "../../config/dashboardNextAppointment";
+import { DEFAULT_DATA_STALE_MS } from "../../config/dataCache";
 import { useAppointmentsNavigation } from "../../hooks/useAppointmentsNavigation";
 import { useAppointmentsSchedule } from "../../hooks/useAppointmentsSchedule";
 import { useAppointmentsUiTick } from "../../hooks/useAppointmentsUiTick";
-import { APPOINTMENT_ACTION_SUCCESS_MESSAGES } from "../../config/appointmentStatus";
-import type { AppointmentStatusAction } from "../../config/appointmentStatus";
+import { useAppointmentStatusActions } from "../../hooks/useAppointmentStatusActions";
+import { useDashboardVisibilityRefresh } from "../../hooks/useDashboardVisibilityRefresh";
 import { useAppSelector } from "../../store";
 import { selectCompanyTimezone } from "../../store/slices/companySlice";
 import type { Appointment } from "../../types/appointment";
+import AutoDismissAlert from "../../components/common/AutoDismissAlert";
 import PageHeader from "../../components/common/PageHeader";
 import type { EmployeeRole } from "../../types/employee";
 
 const CAN_LIST_EMPLOYEES_ROLES: EmployeeRole[] = ["OWNER", "ADMIN", "MANAGER"];
 
 export default function AppointmentsPage() {
+  const location = useLocation();
   const currentUser = useAppSelector((state) => state.auth.user);
   const timezone = useAppSelector(selectCompanyTimezone);
   const actorRole = currentUser?.role ?? null;
+  const entryDeepLink = useMemo(
+    () => parseAppointmentsDeepLink(location.search),
+    [location.search],
+  );
+  const entryDateKey = useMemo(
+    () =>
+      entryDeepLink.dateKey ??
+      DateTime.now().setZone(timezone).toISODate() ??
+      "",
+    [entryDeepLink.dateKey, timezone],
+  );
+  const entryViewType = useMemo(
+    () => resolveStaffAppointmentsEntryView(actorRole, entryDeepLink),
+    [actorRole, entryDeepLink],
+  );
   const { canList, canCreate, canUpdate, canStatus, canDelete } =
     getAppointmentAbilities(actorRole);
 
@@ -41,11 +67,6 @@ export default function AppointmentsPage() {
     CAN_LIST_EMPLOYEES_ROLES.includes(currentUser.role);
 
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [pendingStatusAction, setPendingStatusAction] = useState<{
-    id: string;
-    action: AppointmentStatusAction;
-  } | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingAppointment, setEditingAppointment] =
@@ -95,6 +116,8 @@ export default function AppointmentsPage() {
   } = useAppointmentsNavigation({
     timezone,
     onOpenCreate: openCreate,
+    initialViewType: entryViewType,
+    initialDateKey: entryDateKey,
   });
 
   const {
@@ -108,6 +131,7 @@ export default function AppointmentsPage() {
     isLoading,
     loadError,
     relatedError,
+    clearRelatedError,
     loadAppointments,
   } = useAppointmentsSchedule({
     canList,
@@ -118,12 +142,54 @@ export default function AppointmentsPage() {
     canListEmployees,
   });
 
+  const lastAppointmentsFetchAtRef = useRef(0);
+
+  useEffect(() => {
+    if (!isLoading && !loadError) {
+      lastAppointmentsFetchAtRef.current = Date.now();
+    }
+  }, [isLoading, loadError, appointments]);
+
+  const {
+    successMessage: statusSuccessMessage,
+    actionError,
+    setActionError,
+    setSuccessMessage: setStatusSuccessMessage,
+    pendingStatusAction,
+    handleStatusAction,
+  } = useAppointmentStatusActions({
+    onSuccess: () => void loadAppointments(),
+  });
+
+  useDashboardVisibilityRefresh({
+    enabled: canList && (viewType === "day" || viewType === "list"),
+    isInitialLoading: isLoading,
+    shouldRefresh: () =>
+      Date.now() - lastAppointmentsFetchAtRef.current >=
+      DEFAULT_DATA_STALE_MS,
+    onRefresh: () => {
+      void loadAppointments();
+    },
+  });
+
   const uiNowISO = useAppointmentsUiTick(canList);
 
   const visibleAppointments = useMemo(
     () => filterAppointments(appointments, filterCriteria),
     [appointments, filterCriteria],
   );
+
+  const nextDayAppointmentId = useMemo(() => {
+    if (viewType !== "day") {
+      return null;
+    }
+    const dayAppointments = appointmentsForDay(
+      visibleAppointments,
+      currentDateKey,
+      timezone,
+    );
+    return findNextOperationalAppointmentId(dayAppointments, uiNowISO);
+  }, [viewType, visibleAppointments, currentDateKey, timezone, uiNowISO]);
 
   const filtersActive = hasActiveFilters(filterCriteria);
 
@@ -179,37 +245,6 @@ export default function AppointmentsPage() {
     void loadAppointments();
   }
 
-  async function handleStatusAction(
-    appointment: Appointment,
-    action: AppointmentStatusAction,
-  ) {
-    setActionError(null);
-    setPendingStatusAction({ id: appointment.id, action });
-    try {
-      switch (action) {
-        case "confirm":
-          await appointmentsApi.confirmAppointment(appointment.id);
-          break;
-        case "complete":
-          await appointmentsApi.completeAppointment(appointment.id);
-          break;
-        case "cancel":
-          await appointmentsApi.cancelAppointment(appointment.id);
-          break;
-        case "no-show":
-          await appointmentsApi.markAppointmentAsNoShow(appointment.id);
-          break;
-      }
-      setSuccessMessage(APPOINTMENT_ACTION_SUCCESS_MESSAGES[action]);
-      void loadAppointments();
-    } catch (error) {
-      const failure = getApiError(error);
-      setActionError(getFriendlyErrorMessage(failure));
-    } finally {
-      setPendingStatusAction(null);
-    }
-  }
-
   function handleCalendarAppointmentClick(appointment: Appointment) {
     if (isInstantInPast(appointment.startAt)) {
       openDetails(appointment);
@@ -235,23 +270,23 @@ export default function AppointmentsPage() {
     <section>
       <PageHeader title="Agendamentos" description="Consulte a agenda e acompanhe o estado de cada atendimento." actions={canCreate && <button type="button" className="btn btn-primary" onClick={() => openCreate()}>Novo agendamento</button>} />
 
-      {successMessage && (
-        <div className="alert alert-success" role="alert">
-          {successMessage}
-        </div>
-      )}
-
-      {actionError && (
-        <div className="alert alert-danger" role="alert">
-          {actionError}
-        </div>
-      )}
-
-      {relatedError && (
-        <div className="alert alert-warning" role="alert">
-          {relatedError}
-        </div>
-      )}
+      <AutoDismissAlert
+        message={successMessage ?? statusSuccessMessage}
+        onDismiss={() => {
+          setSuccessMessage(null);
+          setStatusSuccessMessage(null);
+        }}
+      />
+      <AutoDismissAlert
+        message={actionError}
+        variant="danger"
+        onDismiss={() => setActionError(null)}
+      />
+      <AutoDismissAlert
+        message={relatedError}
+        variant="warning"
+        onDismiss={clearRelatedError}
+      />
 
       <div className="appointments-schedule-toolbar">
         <AppointmentsViewSwitcher
@@ -292,8 +327,15 @@ export default function AppointmentsPage() {
             }}
             timeGrid={{
               isMobileViewport: isMobileCalendar,
+              preferOperationalDayAgenda: canStatus,
               canCreate,
               onCreateForDay: handleCreateForMonthDay,
+              canStatus,
+              pendingStatusAction,
+              onStatusAction: (appointment, action) =>
+                void handleStatusAction(appointment, action),
+              uiNowISO,
+              nextHighlightAppointmentId: nextDayAppointmentId,
             }}
             isLoading={isLoading}
             loadError={loadError}
@@ -335,6 +377,7 @@ export default function AppointmentsPage() {
           }
           onDeleteRequest={setDeletingAppointment}
           uiNowISO={uiNowISO}
+          showEmployeeColumn={canListEmployees}
         />
       )}
 

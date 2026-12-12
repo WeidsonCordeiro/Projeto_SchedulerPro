@@ -229,12 +229,19 @@ function makeAvailability(dayOfWeek: number): Availability {
 
 const weekAvailability = [0, 1, 2, 3, 4, 5, 6].map(makeAvailability);
 
-function mockMobileCalendarViewport(mobile: boolean) {
+function mockCalendarViewport(options?: {
+  mobile?: boolean;
+  operationalDayAgenda?: boolean;
+}) {
+  const mobile = options?.mobile ?? false;
+  const operationalDayAgenda = options?.operationalDayAgenda ?? false;
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
-      matches: mobile && query.includes("767.98"),
+      matches:
+        (mobile && query.includes("767.98")) ||
+        (operationalDayAgenda && query.includes("991.98")),
       media: query,
       onchange: null,
       addEventListener: vi.fn(),
@@ -267,7 +274,7 @@ function futureSameWeekAppointment(
 
 describe("AppointmentsPage", () => {
   beforeEach(() => {
-    mockMobileCalendarViewport(false);
+    mockCalendarViewport();
     vi.clearAllMocks();
     mockRelatedData();
     vi.mocked(availabilityApi.getEmployeeAvailabilities).mockResolvedValue({
@@ -884,9 +891,24 @@ describe("AppointmentsPage", () => {
 
     const table = await screen.findByRole("table");
     expect(screen.queryByRole("button", { name: /novo agendamento/i })).not.toBeInTheDocument();
+    expect(
+      within(table).queryByRole("columnheader", { name: /funcionário/i }),
+    ).not.toBeInTheDocument();
     expect(within(table).getByRole("button", { name: /editar/i })).toBeInTheDocument();
     expect(within(table).getByRole("button", { name: /confirmar/i })).toBeInTheDocument();
     expect(within(table).queryByRole("button", { name: /excluir/i })).not.toBeInTheDocument();
+  });
+
+  it("opens day view by default for EMPLOYEE and shows status actions on day agenda", async () => {
+    vi.mocked(appointmentsApi.getAppointments).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [futureSameWeekAppointment()],
+    });
+
+    renderPage("EMPLOYEE");
+    expect(await screen.findByTestId("day-mobile-agenda")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /confirmar/i })).toBeInTheDocument();
   });
 
   it("shows create/edit/status but hides delete for ADMIN and MANAGER", async () => {
@@ -1078,7 +1100,7 @@ describe("AppointmentsPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens AppointmentForm when clicking a day grid appointment on desktop", async () => {
+  it("opens AppointmentForm when clicking a day agenda appointment on desktop", async () => {
     vi.mocked(appointmentsApi.getAppointments).mockResolvedValue({
       success: true,
       message: "ok",
@@ -1089,7 +1111,9 @@ describe("AppointmentsPage", () => {
     await screen.findByTitle(/Maria Silva/);
     fireEvent.click(screen.getByRole("button", { name: "Dia" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: /Agendamento Maria Silva/i }),
+      await screen.findByRole("button", {
+        name: /Maria Silva, Corte de cabelo/i,
+      }),
     );
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
@@ -1139,7 +1163,7 @@ describe("AppointmentsPage", () => {
   });
 
   it("opens AppointmentForm when clicking week mobile agenda cards", async () => {
-    mockMobileCalendarViewport(true);
+    mockCalendarViewport({ mobile: true });
     vi.mocked(appointmentsApi.getAppointments).mockResolvedValue({
       success: true,
       message: "ok",
@@ -1158,7 +1182,7 @@ describe("AppointmentsPage", () => {
   });
 
   it("opens AppointmentForm when clicking day mobile agenda cards", async () => {
-    mockMobileCalendarViewport(true);
+    mockCalendarViewport({ mobile: true });
     vi.mocked(appointmentsApi.getAppointments).mockResolvedValue({
       success: true,
       message: "ok",

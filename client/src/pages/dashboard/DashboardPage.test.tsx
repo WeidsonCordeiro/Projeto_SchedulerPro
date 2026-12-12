@@ -15,6 +15,7 @@ import dashboardApi from "../../api/endpoints/dashboard.api";
 import clientsApi from "../../api/endpoints/clients.api";
 import servicesApi from "../../api/endpoints/services.api";
 import employeesApi from "../../api/endpoints/employees.api";
+import appointmentsApi from "../../api/endpoints/appointments.api";
 import { buildReportRange } from "../../config/reportPeriod";
 import authReducer from "../../store/slices/authSlice";
 import companyReducer from "../../store/slices/companySlice";
@@ -44,6 +45,15 @@ vi.mock("../../api/endpoints/services.api", () => ({
 
 vi.mock("../../api/endpoints/employees.api", () => ({
   default: { getEmployees: vi.fn() },
+}));
+
+vi.mock("../../api/endpoints/appointments.api", () => ({
+  default: {
+    confirmAppointment: vi.fn(),
+    completeAppointment: vi.fn(),
+    cancelAppointment: vi.fn(),
+    markAppointmentAsNoShow: vi.fn(),
+  },
 }));
 
 function makeAppointment(overrides: Partial<Appointment> = {}): Appointment {
@@ -391,7 +401,11 @@ describe("DashboardPage", () => {
     const times = todayAgendaDesktop()
       .getAllByRole("row")
       .slice(1)
-      .map((row) => row.querySelectorAll("td")[1]?.textContent);
+      .map((row) =>
+        (row.querySelectorAll("td")[1]?.textContent ?? "")
+          .replace(/Próximo/g, "")
+          .trim(),
+      );
 
     expect(times).toEqual(["09:00", "11:00", "16:00"]);
   });
@@ -768,7 +782,10 @@ describe("DashboardPage", () => {
 
       expect(document.querySelector("section.dashboard-page")).toBeInTheDocument();
       const link = screen.getByTestId("dashboard-open-agenda");
-      expect(link).toHaveAttribute("href", "/appointments");
+      expect(link).toHaveAttribute(
+        "href",
+        "/appointments?view=day&date=2026-09-10",
+      );
       expect(link).toHaveTextContent("Abrir agenda");
     });
 
@@ -790,7 +807,70 @@ describe("DashboardPage", () => {
         "Serviço",
         "Profissional",
         "Status",
+        "Ações",
       ]);
+    });
+
+    it("lets staff confirm from today's agenda without leaving the dashboard", async () => {
+      vi.mocked(appointmentsApi.confirmAppointment).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: makeAppointment({ status: "confirmed" }),
+      });
+      mockSummaryResponse(
+        makeSummary({
+          todayAppointments: [
+            makeAppointment({
+              id: "oper-1",
+              startAt: "2026-09-10T16:00:00.000Z",
+              endAt: "2026-09-10T16:30:00.000Z",
+            }),
+          ],
+        }),
+      );
+
+      renderDashboard();
+      await waitForDashboardLoaded();
+
+      const agenda = todayAgendaDesktop();
+      fireEvent.click(agenda.getByRole("button", { name: /confirmar/i }));
+
+      await waitFor(() => {
+        expect(appointmentsApi.confirmAppointment).toHaveBeenCalledWith("oper-1");
+      });
+      expect(await screen.findByRole("alert")).toHaveTextContent(/confirmado/i);
+    });
+
+    it("wraps today's agenda status actions like the appointments list table", async () => {
+      mockSummaryResponse(
+        makeSummary({
+          todayAppointments: [
+            makeAppointment({
+              id: "actions-row",
+              status: "confirmed",
+              startAt: "2026-09-10T16:00:00.000Z",
+              endAt: "2026-09-10T16:30:00.000Z",
+            }),
+          ],
+        }),
+      );
+
+      renderDashboard();
+      await waitForDashboardLoaded();
+
+      const agenda = todayAgendaDesktop();
+      const concluir = agenda.getByRole("button", { name: /concluir/i });
+      const actionsCell = concluir.closest("td");
+      const actionsWrap = concluir.parentElement;
+      expect(actionsCell).toHaveClass("dashboard-agenda-actions-cell");
+      expect(actionsWrap).toHaveClass(
+        "table-actions",
+        "dashboard-agenda-table-actions",
+        "appointment-status-actions",
+      );
+      expect(
+        within(actionsWrap!).getByRole("button", { name: /não compareceu/i }),
+      ).toBeInTheDocument();
     });
 
     it("renders the scheduled status badge on the desktop appointment table", async () => {

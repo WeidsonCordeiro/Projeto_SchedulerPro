@@ -6,9 +6,12 @@ import {
   isSlotHourInPast,
 } from "../../config/appointmentCalendar";
 import { formatWeekdayDate } from "../../config/appointmentTime";
+import type { AppointmentStatusAction } from "../../config/appointmentStatus";
+import type { PendingAppointmentStatusAction } from "../../hooks/useAppointmentStatusActions";
 import { useAppSelector } from "../../store";
 import { selectCompanyTimezone } from "../../store/slices/companySlice";
 import AppointmentCalendarItem from "./AppointmentCalendarItem";
+import AppointmentStatusActionButtons from "./AppointmentStatusActionButtons";
 import EmptyState from "../common/EmptyState";
 import type { Appointment } from "../../types/appointment";
 
@@ -21,6 +24,14 @@ export interface DayMobileAgendaProps {
   canCreate: boolean;
   onAppointmentClick: (appointment: Appointment) => void;
   onSlotClick: (dateKey: string, hour: number) => void;
+  canStatus?: boolean;
+  pendingStatusAction?: PendingAppointmentStatusAction | null;
+  onStatusAction?: (
+    appointment: Appointment,
+    action: AppointmentStatusAction,
+  ) => void;
+  uiNowISO?: string;
+  nextHighlightAppointmentId?: string | null;
 }
 
 export default function DayMobileAgenda({
@@ -32,6 +43,11 @@ export default function DayMobileAgenda({
   canCreate,
   onAppointmentClick,
   onSlotClick,
+  canStatus = false,
+  pendingStatusAction = null,
+  onStatusAction,
+  uiNowISO,
+  nextHighlightAppointmentId = null,
 }: DayMobileAgendaProps) {
   const timezone = useAppSelector(selectCompanyTimezone);
   const todayKeyResolved = useMemo(
@@ -60,40 +76,81 @@ export default function DayMobileAgenda({
   }, [hourRange]);
 
   const showHourSection = canCreate && currentDateKey >= todayKeyResolved;
+  const dayTitleId = `day-agenda-title-${currentDateKey}`;
+  const hoursTitleId = `day-agenda-hours-${currentDateKey}`;
 
   return (
-    <div className="day-mobile-agenda" data-testid="day-mobile-agenda">
-      <div className="day-mobile-agenda-header">
-        <h2 className="h6 mb-0">{formatWeekdayDate(currentDateKey, timezone)}</h2>
-      </div>
+    <section
+      className="day-mobile-agenda"
+      data-testid="day-mobile-agenda"
+      aria-labelledby={dayTitleId}
+    >
+      <header className="day-mobile-agenda-header">
+        <h2 id={dayTitleId} className="h6 mb-0">
+          {formatWeekdayDate(currentDateKey, timezone)}
+        </h2>
+      </header>
 
-      <div className="day-mobile-agenda-appointments">
-        {dayAppointments.length === 0 ? (
-          <EmptyState
-            title="Sem marcações neste dia"
-            description={
-              showHourSection
-                ? "Escolha um horário abaixo para criar um agendamento."
-                : "Não existem agendamentos para este dia."
-            }
-          />
-        ) : (
-          dayAppointments.map((appt) => (
-            <AppointmentCalendarItem
-              key={appt.id}
-              appointment={appt}
-              clientName={clientNames.get(appt.clientId)}
-              serviceName={serviceNames.get(appt.serviceId)}
-              showStatusText
-              onClick={() => onAppointmentClick(appt)}
-            />
-          ))
-        )}
-      </div>
+      {dayAppointments.length === 0 ? (
+        <EmptyState
+          title="Sem marcações neste dia"
+          description={
+            showHourSection
+              ? "Escolha um horário abaixo para criar um agendamento."
+              : "Não existem agendamentos para este dia."
+          }
+        />
+      ) : (
+        <ol className="day-mobile-agenda-list list-unstyled day-mobile-agenda-appointments mb-0">
+          {dayAppointments.map((appt) => {
+            const isNext = appt.id === nextHighlightAppointmentId;
+            const pending =
+              pendingStatusAction?.id === appt.id
+                ? pendingStatusAction.action
+                : null;
+
+            return (
+              <li
+                key={appt.id}
+                className={`day-mobile-agenda-entry${isNext ? " day-mobile-agenda-entry--next" : ""}`}
+                data-testid={isNext ? "day-next-appointment-entry" : undefined}
+              >
+                <AppointmentCalendarItem
+                  appointment={appt}
+                  clientName={clientNames.get(appt.clientId)}
+                  serviceName={serviceNames.get(appt.serviceId)}
+                  showStatusText
+                  onClick={() => onAppointmentClick(appt)}
+                />
+                {onStatusAction && (
+                  <AppointmentStatusActionButtons
+                    appointment={appt}
+                    canStatus={canStatus}
+                    pendingAction={pending}
+                    uiNowISO={uiNowISO}
+                    size="touch"
+                    onStatusAction={onStatusAction}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       {showHourSection && (
-        <div className="day-mobile-agenda-hours">
-          <div className="day-mobile-agenda-hours-title">Horários</div>
+        <section
+          className="day-mobile-agenda-hours"
+          aria-labelledby={hoursTitleId}
+        >
+          <h3 id={hoursTitleId} className="day-mobile-agenda-hours-title h6">
+            Horários
+          </h3>
+          <div
+            className="day-mobile-agenda-hours-slots"
+            role="group"
+            aria-label="Horários disponíveis para novo agendamento"
+          >
           {hours.map((hour) => {
             const past = isSlotHourInPast(currentDateKey, hour, timezone);
             const label = `${String(hour).padStart(2, "0")}:00`;
@@ -123,8 +180,9 @@ export default function DayMobileAgenda({
               </button>
             );
           })}
-        </div>
+          </div>
+        </section>
       )}
-    </div>
+    </section>
   );
 }

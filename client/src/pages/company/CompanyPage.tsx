@@ -9,6 +9,7 @@ import { getCompanyAbilities } from "../../config/companyPermissions";
 import { useAppDispatch, useAppSelector } from "../../store";
 import { commitCompanyToStore } from "../../store/companySessionSync";
 import type { Company } from "../../types/company";
+import AutoDismissAlert from "../../components/common/AutoDismissAlert";
 import PageHeader from "../../components/common/PageHeader";
 import ErrorState from "../../components/common/ErrorState";
 import LoadingState from "../../components/common/LoadingState";
@@ -248,17 +249,15 @@ export default function CompanyPage() {
     <section>
       <PageHeader title="Empresa" description="Mantenha os dados e o fuso horário da empresa atualizados." />
 
-      {successMessage && (
-        <div className="alert alert-success" role="alert">
-          {successMessage}
-        </div>
-      )}
-
-      {lifecycleError && (
-        <div className="alert alert-danger" role="alert">
-          {lifecycleError}
-        </div>
-      )}
+      <AutoDismissAlert
+        message={successMessage}
+        onDismiss={() => setSuccessMessage(null)}
+      />
+      <AutoDismissAlert
+        message={lifecycleError}
+        variant="danger"
+        onDismiss={() => setLifecycleError(null)}
+      />
 
       {isLoading && <LoadingState label="A carregar empresa…" />}
 
