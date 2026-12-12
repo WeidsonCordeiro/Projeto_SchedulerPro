@@ -7,6 +7,7 @@ import { getServiceAbilities } from "../../config/servicePermissions";
 import { useAppSelector } from "../../store";
 import { selectCompany } from "../../store/slices/companySlice";
 import type { Service } from "../../types/service";
+import AutoDismissAlert from "../../components/common/AutoDismissAlert";
 import PageHeader from "../../components/common/PageHeader";
 import EmptyState from "../../components/common/EmptyState";
 import ErrorState from "../../components/common/ErrorState";
@@ -179,17 +180,15 @@ export default function ServicesPage() {
         }
       />
 
-      {successMessage && (
-        <div className="alert alert-success" role="alert">
-          {successMessage}
-        </div>
-      )}
-
-      {actionError && (
-        <div className="alert alert-danger" role="alert">
-          {actionError}
-        </div>
-      )}
+      <AutoDismissAlert
+        message={successMessage}
+        onDismiss={() => setSuccessMessage(null)}
+      />
+      <AutoDismissAlert
+        message={actionError}
+        variant="danger"
+        onDismiss={() => setActionError(null)}
+      />
 
       {!isLoading && !loadError && services.length > 0 && (
         // <div className="service-summary mb-3">

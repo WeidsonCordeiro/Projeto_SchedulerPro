@@ -146,6 +146,35 @@ describe("DayMobileAgenda", () => {
     expect(onSlotClick).toHaveBeenCalledWith("2026-09-10", 19);
   });
 
+  it("renders status action buttons when canStatus and onStatusAction are set", () => {
+    const onStatusAction = vi.fn();
+    renderAgenda(
+      <DayMobileAgenda
+        currentDateKey="2026-09-10"
+        appointments={[
+          makeAppointment({
+            startAt: "2026-09-10T16:00:00.000Z",
+            endAt: "2026-09-10T16:30:00.000Z",
+          }),
+        ]}
+        clientNames={clientNames}
+        serviceNames={serviceNames}
+        todayKey="2026-09-10"
+        canCreate={false}
+        onAppointmentClick={vi.fn()}
+        onSlotClick={vi.fn()}
+        canStatus
+        onStatusAction={onStatusAction}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /confirmar/i }));
+    expect(onStatusAction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "appt1" }),
+      "confirm",
+    );
+  });
+
   it("does not allow creation on past hour slots", () => {
     renderAgenda(
       <DayMobileAgenda

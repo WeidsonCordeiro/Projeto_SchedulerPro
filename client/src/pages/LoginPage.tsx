@@ -10,6 +10,7 @@ import {
 import authApi from "../api/endpoints/auth.api";
 import { getApiError, getFriendlyErrorMessage } from "../api/errors";
 import { loadSessionCompany, reconcileCompanySliceWithSession } from "../app/loadSessionCompany";
+import AutoDismissAlert from "../components/common/AutoDismissAlert";
 
 interface FieldErrors {
   email?: string;
@@ -93,17 +94,15 @@ export default function LoginPage() {
       <div className="col-12">
         <h1 className="h3 mb-3">Entrar</h1>
 
-        {successMessage && (
-          <div className="alert alert-success" role="alert">
-            {successMessage}
-          </div>
-        )}
-
-        {errorMessage && (
-          <div className="alert alert-danger" role="alert">
-            {errorMessage}
-          </div>
-        )}
+        <AutoDismissAlert
+          message={successMessage}
+          onDismiss={() => setSuccessMessage(null)}
+        />
+        <AutoDismissAlert
+          message={errorMessage}
+          variant="danger"
+          onDismiss={() => setErrorMessage(null)}
+        />
 
         <form onSubmit={handleSubmit} noValidate>
           <div className="mb-3">

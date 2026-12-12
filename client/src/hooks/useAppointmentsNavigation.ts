@@ -111,19 +111,27 @@ export interface UseAppointmentsNavigationOptions {
     time?: string,
     employeeId?: string,
   ) => void;
+  initialViewType?: CalendarViewType;
+  initialDateKey?: string;
 }
 
 export function useAppointmentsNavigation({
   timezone,
   onOpenCreate,
+  initialViewType,
+  initialDateKey,
 }: UseAppointmentsNavigationOptions) {
   const todayKey = useMemo(
     () => DateTime.now().setZone(timezone).toISODate() ?? "",
     [timezone],
   );
 
-  const [viewType, setViewType] = useState<CalendarViewType>("month");
-  const [currentDateKey, setCurrentDateKey] = useState(todayKey);
+  const [viewType, setViewType] = useState<CalendarViewType>(
+    () => initialViewType ?? "month",
+  );
+  const [currentDateKey, setCurrentDateKey] = useState(
+    () => initialDateKey ?? todayKey,
+  );
   const [monthFocusedDateKey, setMonthFocusedDateKey] = useState(todayKey);
   const isMobileCalendar = useMatchMedia(MOBILE_CALENDAR_MEDIA_QUERY);
   const previousTodayKeyRef = useRef(todayKey);

@@ -1,12 +1,10 @@
 import { isInstantInPast } from "../../config/appointmentCalendar";
 import {
-  APPOINTMENT_ACTION_LABELS,
-  APPOINTMENT_CONFIRM_GUARD_MESSAGE,
   APPOINTMENT_STATUS_BADGE_CLASS,
   APPOINTMENT_STATUS_LABELS,
-  getAppointmentStatusActions,
 } from "../../config/appointmentStatus";
 import type { AppointmentStatusAction } from "../../config/appointmentStatus";
+import AppointmentStatusActionButtons from "./AppointmentStatusActionButtons";
 import {
   formatAppointmentDate,
   formatAppointmentTime,
@@ -40,6 +38,7 @@ export interface AppointmentsListViewProps {
   onClearFilters?: () => void;
   /** Instante de referência (UTC ISO) para reavaliar ações temporais sem refetch. */
   uiNowISO?: string;
+  showEmployeeColumn?: boolean;
 }
 
 function nameFor(map: Map<string, string>, id: string): string {
@@ -68,6 +67,7 @@ export default function AppointmentsListView({
   emptyVariant = "period",
   onClearFilters,
   uiNowISO,
+  showEmployeeColumn = true,
 }: AppointmentsListViewProps) {
   const hasActions = canUpdate || canStatus || canDelete;
 
@@ -124,7 +124,7 @@ export default function AppointmentsListView({
               <th scope="col">Hora</th>
               <th scope="col">Cliente</th>
               <th scope="col">Serviço</th>
-              <th scope="col">Funcionário</th>
+              {showEmployeeColumn && <th scope="col">Funcionário</th>}
               <th scope="col">Status</th>
               <th scope="col">Observações</th>
               {hasActions && <th scope="col">Ações</th>}
@@ -132,17 +132,6 @@ export default function AppointmentsListView({
           </thead>
           <tbody>
             {appointments.map((appointment) => {
-              const statusActions = canStatus
-                ? getAppointmentStatusActions(
-                    appointment.status,
-                    appointment.startAt,
-                    uiNowISO,
-                  )
-                : [];
-              const confirmBlocked =
-                appointment.status === "scheduled" &&
-                statusActions.length > 0 &&
-                !statusActions.includes("confirm");
               const pending =
                 pendingStatusAction?.id === appointment.id
                   ? pendingStatusAction.action
@@ -174,7 +163,9 @@ export default function AppointmentsListView({
                       </span>
                     </span>
                   </td>
-                  <td>{nameFor(employeeNames, appointment.employeeId)}</td>
+                  {showEmployeeColumn && (
+                    <td>{nameFor(employeeNames, appointment.employeeId)}</td>
+                  )}
                   <td>
                     <span
                       className={`badge ${APPOINTMENT_STATUS_BADGE_CLASS[appointment.status]}`}
@@ -206,19 +197,13 @@ export default function AppointmentsListView({
                               Editar
                             </button>
                           ))}
-                        {statusActions.map((action) => (
-                          <button
-                            key={action}
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            onClick={() => onStatusAction(appointment, action)}
-                            disabled={pending !== null}
-                          >
-                            {pending === action
-                              ? "Aguarde..."
-                              : APPOINTMENT_ACTION_LABELS[action]}
-                          </button>
-                        ))}
+                        <AppointmentStatusActionButtons
+                          appointment={appointment}
+                          canStatus={canStatus}
+                          pendingAction={pending}
+                          uiNowISO={uiNowISO}
+                          onStatusAction={onStatusAction}
+                        />
                         {canDelete && (
                           <button
                             type="button"
@@ -230,11 +215,6 @@ export default function AppointmentsListView({
                           </button>
                         )}
                       </div>
-                      {confirmBlocked && (
-                        <p className="form-text mb-0 mt-1">
-                          {APPOINTMENT_CONFIRM_GUARD_MESSAGE}
-                        </p>
-                      )}
                     </td>
                   )}
                 </tr>

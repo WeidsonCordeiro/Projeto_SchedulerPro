@@ -208,6 +208,21 @@ describe("useAppointmentsNavigation", () => {
     expect(result.current.monthFocusedDateKey).toBe("2026-09-15");
   });
 
+  it("honours initial view type and date for staff entry", () => {
+    const onOpenCreate = vi.fn();
+    const { result } = renderHook(() =>
+      useAppointmentsNavigation({
+        timezone: "Europe/Lisbon",
+        onOpenCreate,
+        initialViewType: "day",
+        initialDateKey: "2026-09-11",
+      }),
+    );
+
+    expect(result.current.viewType).toBe("day");
+    expect(result.current.currentDateKey).toBe("2026-09-11");
+  });
+
   it("reconciles month focus when the calendar date changes", () => {
     const onOpenCreate = vi.fn();
     const { result } = renderHook(() =>
