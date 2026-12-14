@@ -544,26 +544,35 @@
 /* --- Media queries (ordem de cascata preservada) --- */
 
 @media (min-width: 992px) {
+  /* A grelha acompanha as horas. O tecto limita um dia longo ao scroll interno. */
   .calendar-surface--time-grid {
     display: flex;
     flex-direction: column;
-    min-height: calc(100vh - 15rem);
+    max-height: calc(100vh - 15rem);
+    overflow: hidden;
   }
   .calendar-surface--time-grid .week-calendar,
   .calendar-surface--time-grid .day-calendar {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-height: 0;
+    overflow: hidden;
   }
   .calendar-surface--time-grid .week-calendar.d-flex.flex-column {
     min-height: 0;
   }
   .calendar-surface--time-grid .week-calendar-time-scroll {
-    flex: 1 1 auto;
-    min-height: 12rem;
+    flex: 0 1 auto;
+    flex-grow: 0 !important;
+    min-height: 0;
+    max-height: calc(100vh - 17rem);
+    overflow: auto;
   }
   .calendar-surface--time-grid .day-calendar-time-body {
-    flex: 1 1 auto;
-    min-height: 12rem;
+    flex: 0 1 auto;
+    flex-grow: 0 !important;
+    min-height: 0;
+    max-height: calc(100vh - 21rem);
+    overflow: auto;
   }
 }
 

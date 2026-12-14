@@ -28,6 +28,10 @@ export const TIME_GRID_MONTH_PARITY_PILL_HEIGHT_PX = 47;
 /** Inset vertical no topo/base do conteúdo dentro da faixa (≈ anchor `stack-gap`). */
 export const TIME_GRID_HOUR_CONTENT_INSET_PX = TIME_GRID_STACK_GAP_PX;
 
+/** Faixa com 0 ou 1 cartão: pill do mês mais o inset em cima e em baixo. */
+export const TIME_GRID_SINGLE_CARD_HOUR_HEIGHT_PX =
+  TIME_GRID_MONTH_PARITY_PILL_HEIGHT_PX + TIME_GRID_HOUR_CONTENT_INSET_PX * 2;
+
 /** Gap entre pills dense (espelha `--calendar-event-stack-gap` 0.22rem @ 16px). */
 export const TIME_GRID_MONTH_STACK_GAP_PX = 3.5;
 
@@ -267,28 +271,31 @@ function layoutTemporalWeekEvent(
   previousBottom: number,
 ): { rect: TimeGridEventRect; bottomPx: number } {
   const minutesFromStart = (item.topPercent / 100) * totalWindowMinutes;
-  const durationMinutes = (item.heightPercent / 100) * totalWindowMinutes;
-
-  const timeTopPx = minutesFromStartToGridTopPx(
-    minutesFromStart,
-    hourHeightsPx,
-    baseHourHeightPx,
+  const hourIndex = Math.min(
+    Math.max(hourHeightsPx.length - 1, 0),
+    Math.max(0, Math.floor(minutesFromStart / 60)),
   );
-  const rawHeightPx = (durationMinutes / 60) * baseHourHeightPx;
 
-  let topPx = timeTopPx;
-  const isReflowStacked = previousBottom > 0 && timeTopPx < previousBottom;
+  let topPx =
+    hourBandTopPx(hourIndex, hourHeightsPx) + TIME_GRID_HOUR_CONTENT_INSET_PX;
+  const isReflowStacked = previousBottom > 0 && topPx < previousBottom;
   if (isReflowStacked) {
     topPx = previousBottom + stackGapPx;
   }
   const heightPx = resolveTimeGridEventHeightPxForWeekLayout(
-    rawHeightPx,
+    0,
     baseHourHeightPx,
     isReflowStacked,
+    true,
   );
 
   return {
-    rect: { topPx, heightPx, layoutMode: "temporal" },
+    rect: {
+      topPx,
+      heightPx,
+      layoutMode: "monthPack",
+      isMonthPackLast: true,
+    },
     bottomPx: topPx + heightPx,
   };
 }
@@ -463,45 +470,13 @@ export function weekHourHasDensePack(
 }
 
 function resolveNonDenseHourHeightPx(
-  layoutPerDay: AppointmentLayoutItem[][],
-  hourIndex: number,
-  startHour: number,
-  endHour: number,
-  baseHourHeightPx: number,
+  _layoutPerDay: AppointmentLayoutItem[][],
+  _hourIndex: number,
+  _startHour: number,
+  _endHour: number,
+  _baseHourHeightPx: number,
 ): number {
-  const hourCount = Math.max(endHour - startHour, 0);
-  const totalWindowMinutes = Math.max((endHour - startHour) * 60, 1);
-  const uniformHourHeightsPx = Array.from(
-    { length: hourCount },
-    () => baseHourHeightPx,
-  );
-  const stackedPerDay = layoutPerDay.map((layout) => stackWeekDayLayout(layout));
-  let required = baseHourHeightPx;
-
-  for (const stacked of stackedPerDay) {
-    const groups = groupItemsByHourBand(stacked, totalWindowMinutes, hourCount);
-    if ((groups.get(hourIndex)?.length ?? 0) >= 2) {
-      continue;
-    }
-    const { rectsByAppointmentId } = computeTimeGridEventRectsWithHourHeights(
-      stacked,
-      uniformHourHeightsPx,
-      startHour,
-      endHour,
-      baseHourHeightPx,
-    );
-    const measured = measureHourRequiredHeightsPx(
-      stacked,
-      rectsByAppointmentId,
-      uniformHourHeightsPx,
-      startHour,
-      endHour,
-      baseHourHeightPx,
-    );
-    required = Math.max(required, measured[hourIndex] ?? baseHourHeightPx);
-  }
-
-  return required;
+  return TIME_GRID_SINGLE_CARD_HOUR_HEIGHT_PX;
 }
 
 /** Altura de cada faixa horária na semana (máximo entre dias para alinhar a grelha). */

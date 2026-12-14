@@ -80,9 +80,12 @@ export default function CalendarView({
 
   const monthViewport = month?.isMobileViewport ?? false;
   const timeGridMobile = timeGrid?.isMobileViewport ?? false;
-  const isTimeGridView = viewType === "week" || viewType === "day";
+  const dayUsesOperationalAgenda =
+    viewType === "day" &&
+    (timeGridMobile || (timeGrid?.preferOperationalDayAgenda ?? false));
   const useTimeGridSurface =
-    isTimeGridView && !(timeGrid?.isMobileViewport ?? false);
+    !timeGridMobile &&
+    (viewType === "week" || (viewType === "day" && !dayUsesOperationalAgenda));
   const surfaceClassName = [
     "calendar-surface",
     useTimeGridSurface ? "calendar-surface--time-grid" : "",
