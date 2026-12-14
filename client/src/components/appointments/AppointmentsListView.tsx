@@ -115,7 +115,7 @@ export default function AppointmentsListView({
   }
 
   return (
-    <div className="card table-card">
+    <div className="card table-card appointments-list">
       <div className="table-responsive">
         <table className="table table-hover align-middle">
           <thead>
@@ -139,15 +139,15 @@ export default function AppointmentsListView({
 
               return (
                 <tr key={appointment.id}>
-                  <td>{formatAppointmentDate(appointment.startAt, timezone)}</td>
-                  <td>
+                  <td data-label="Data">{formatAppointmentDate(appointment.startAt, timezone)}</td>
+                  <td data-label="Hora">
                     {formatAppointmentTime(appointment.startAt, timezone)}
                     <span className="table-subline">
                       até {formatAppointmentTime(appointment.endAt, timezone)}
                     </span>
                   </td>
-                  <td>{nameFor(clientNames, appointment.clientId)}</td>
-                  <td>
+                  <td data-label="Cliente">{nameFor(clientNames, appointment.clientId)}</td>
+                  <td data-label="Serviço">
                     <span className="appointment-service-swatch-cell">
                       <span
                         className="appointment-service-swatch"
@@ -164,18 +164,18 @@ export default function AppointmentsListView({
                     </span>
                   </td>
                   {showEmployeeColumn && (
-                    <td>{nameFor(employeeNames, appointment.employeeId)}</td>
+                    <td data-label="Funcionário">{nameFor(employeeNames, appointment.employeeId)}</td>
                   )}
-                  <td>
+                  <td data-label="Status">
                     <span
                       className={`badge ${APPOINTMENT_STATUS_BADGE_CLASS[appointment.status]}`}
                     >
                       {APPOINTMENT_STATUS_LABELS[appointment.status]}
                     </span>
                   </td>
-                  <td>{appointment.notes || "—"}</td>
+                  <td data-label="Observações">{appointment.notes || "—"}</td>
                   {hasActions && (
-                    <td>
+                    <td data-label="Ações">
                       <div className="table-actions">
                         {canUpdate &&
                           (isInstantInPast(appointment.startAt) ? (

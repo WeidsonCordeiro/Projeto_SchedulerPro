@@ -850,3 +850,71 @@
   border-radius: var(--sp-radius);
   box-shadow: 0 0 0 1px #d92d20;
 }
+
+/* Lista de agendamentos: abaixo de 1600px cada linha é um cartão. */
+@media (max-width: 1599.98px) {
+  .appointments-list.table-card {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .appointments-list .table-responsive {
+    overflow: visible;
+  }
+  .appointments-list thead {
+    display: none;
+  }
+  .appointments-list table,
+  .appointments-list tbody {
+    display: block;
+    width: 100%;
+  }
+  .appointments-list tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    background: var(--sp-surface, #fff);
+    border: 1px solid var(--sp-border);
+    border-radius: var(--sp-radius);
+    margin-bottom: 0.75rem;
+    padding: 0.35rem 0;
+  }
+  .appointments-list td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    border: 0;
+    padding: 0.45rem 1rem;
+  }
+  .appointments-list td[data-label="Observações"],
+  .appointments-list td[data-label="Ações"] {
+    grid-column: 1 / -1;
+  }
+  .appointments-list td::before {
+    color: #667085;
+    content: attr(data-label);
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.045em;
+    margin-bottom: 0.15rem;
+    text-transform: uppercase;
+  }
+  .appointments-list .table-actions {
+    justify-content: flex-start;
+  }
+  .appointments-list .table-actions .btn {
+    min-width: 0;
+    white-space: normal;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1599.98px) {
+  .appointments-list tr {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .appointments-list td[data-label="Observações"],
+  .appointments-list td[data-label="Ações"] {
+    grid-column: auto;
+  }
+}

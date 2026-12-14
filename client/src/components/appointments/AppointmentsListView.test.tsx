@@ -132,6 +132,37 @@ describe("AppointmentsListView", () => {
     expect(within(table).getByText("Ana Lima")).toBeInTheDocument();
     expect(within(table).getByText("Primeira visita")).toBeInTheDocument();
     expect(within(table).getByText("Agendado")).toBeInTheDocument();
+
+    const row = within(table).getAllByRole("row")[1];
+    expect(within(row).getByText("15/11/2026").closest("td")).toHaveAttribute(
+      "data-label",
+      "Data",
+    );
+    expect(within(row).getByText("09:00").closest("td")).toHaveAttribute(
+      "data-label",
+      "Hora",
+    );
+    expect(within(row).getByText("Maria Silva").closest("td")).toHaveAttribute(
+      "data-label",
+      "Cliente",
+    );
+    expect(within(row).getByText("Corte de cabelo").closest("td")).toHaveAttribute(
+      "data-label",
+      "Serviço",
+    );
+    expect(within(row).getByText("Ana Lima").closest("td")).toHaveAttribute(
+      "data-label",
+      "Funcionário",
+    );
+    expect(within(row).getByText("Agendado").closest("td")).toHaveAttribute(
+      "data-label",
+      "Status",
+    );
+    expect(within(row).getByText("Primeira visita").closest("td")).toHaveAttribute(
+      "data-label",
+      "Observações",
+    );
+    expect(row.querySelector('td[data-label="Ações"]')).not.toBeNull();
   });
 
   it("invokes edit, status and delete callbacks from the action row", () => {
