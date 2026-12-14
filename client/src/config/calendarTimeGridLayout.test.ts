@@ -10,6 +10,7 @@ import {
   resolveDenseTimeGridHourHeightPx,
   TIME_GRID_HOUR_CONTENT_INSET_PX,
   TIME_GRID_MONTH_PARITY_PILL_HEIGHT_PX,
+  TIME_GRID_SINGLE_CARD_HOUR_HEIGHT_PX,
   TIME_GRID_MONTH_STACK_GAP_PX,
   resolveMinPillHeightPx,
   resolveTimeGridEventHeightPx,
@@ -190,7 +191,7 @@ describe("week time grid vertical stack", () => {
     expect(rectsByAppointmentId.get("d")!.isMonthPackLast).toBe(true);
   });
 
-  it("keeps standard hour height when only one appointment is in that band", () => {
+  it("uses the month pill band when only one appointment is in that hour", () => {
     const layout = [layoutItem("solo", 0, 25, 0, 1)];
     const hourHeightsPx = resolveWeekHourHeightsPx(
       [layout],
@@ -198,8 +199,32 @@ describe("week time grid vertical stack", () => {
       endHour,
       baseHour,
     );
-    expect(hourHeightsPx).toEqual([baseHour]);
+    expect(hourHeightsPx).toEqual([TIME_GRID_SINGLE_CARD_HOUR_HEIGHT_PX]);
+    expect(hourHeightsPx[0]).toBeLessThan(baseHour);
     expect(weekHourHasDensePack([layout], 0, startHour, endHour)).toBe(false);
+  });
+
+  it("keeps a long single appointment at month pill height without expanding the hour", () => {
+    const layout = [layoutItem("solo", 0, 200, 0, 1)];
+    const hourHeightsPx = resolveWeekHourHeightsPx(
+      [layout],
+      startHour,
+      endHour,
+      baseHour,
+    );
+    expect(hourHeightsPx).toEqual([TIME_GRID_SINGLE_CARD_HOUR_HEIGHT_PX]);
+
+    const { rectsByAppointmentId } = computeTimeGridEventRectsWithHourHeights(
+      stackWeekDayLayout(layout),
+      hourHeightsPx,
+      startHour,
+      endHour,
+      baseHour,
+    );
+    const solo = rectsByAppointmentId.get("solo")!;
+    expect(solo.heightPx).toBe(TIME_GRID_MONTH_PARITY_PILL_HEIGHT_PX);
+    expect(solo.topPx).toBeCloseTo(TIME_GRID_HOUR_CONTENT_INSET_PX, 1);
+    expect(solo.layoutMode).toBe("monthPack");
   });
 
   it("expands a dense hour while other days stay on the shared row height", () => {

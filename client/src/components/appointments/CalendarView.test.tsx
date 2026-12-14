@@ -759,6 +759,31 @@ describe("CalendarView - mobile week and day", () => {
     expect(container.querySelector(".week-calendar-time-grid")).not.toBeNull();
     expect(container.querySelector(".calendar-surface--time-grid")).not.toBeNull();
   });
+
+  it("does not clip the desktop operational day agenda with the time grid surface", () => {
+    const { container } = renderWithStore(
+      <CalendarView
+        appointments={[]}
+        clientNames={names}
+        serviceNames={names}
+        viewType="day"
+        currentDateKey="2026-09-10"
+        onDayClick={noopOnDayClick}
+        onSlotClick={noopOnSlotClick}
+        onAppointmentClick={noopOnAppointmentClick}
+        todayKey="2026-09-10"
+        timeGrid={{
+          isMobileViewport: false,
+          preferOperationalDayAgenda: true,
+          canCreate: true,
+        }}
+      />,
+    );
+
+    expect(container.querySelector(".calendar-surface--time-grid")).toBeNull();
+    expect(container.querySelector('[data-testid="day-mobile-agenda"]')).not.toBeNull();
+    expect(container.querySelector(".day-calendar-time-body")).toBeNull();
+  });
 });
 
 describe("AppointmentsViewSwitcher - período sempre visível", () => {
