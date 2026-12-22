@@ -26,6 +26,21 @@ setTestEnv(
   "EMAIL_VERIFICATION_SECRET",
   "vitest-email-verification-secret-min-32c",
 );
+setTestEnv(
+  "PLATFORM_JWT_SECRET",
+  "vitest-platform-jwt-secret-min-32-chars-sp",
+);
+setTestEnv(
+  "PLATFORM_REFRESH_SECRET",
+  "vitest-platform-refresh-secret-min-32-ch",
+);
+setTestEnv(
+  "PLATFORM_TOTP_ENCRYPTION_KEY",
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+);
+setTestEnv("PLATFORM_BOOTSTRAP_EMAIL", "platform-admin@example.com");
+setTestEnv("PLATFORM_BOOTSTRAP_SECRET", "vitest-platform-bootstrap-secret");
+setTestEnv("PLATFORM_BOOTSTRAP_PASSWORD", "BootstrapPass123");
 
 setTestEnv(
   "PUBLIC_APPOINTMENT_TOKEN_ENCRYPTION_KEYS",

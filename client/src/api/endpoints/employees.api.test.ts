@@ -43,16 +43,12 @@ describe("employeesApi", () => {
     await employeesApi.createEmployee({
       name: "Ana Silva",
       email: "ana@example.com",
-      password: "secret123",
-      confirmPassword: "secret123",
       role: "EMPLOYEE",
     });
 
     expect(apiClient.post).toHaveBeenCalledWith("/users", {
       name: "Ana Silva",
       email: "ana@example.com",
-      password: "secret123",
-      confirmPassword: "secret123",
       role: "EMPLOYEE",
     });
   });
@@ -110,8 +106,6 @@ describe("employeesApi", () => {
     await employeesApi.createEmployee({
       name: "Ana Silva",
       email: "ana@example.com",
-      password: "secret123",
-      confirmPassword: "secret123",
       role: "EMPLOYEE",
     });
     await employeesApi.updateEmployee("abc123", {

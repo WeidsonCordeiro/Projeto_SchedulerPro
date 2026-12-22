@@ -14,8 +14,6 @@ import type { Role } from "../../types/auth";
 interface FieldErrors {
   name?: string;
   email?: string;
-  password?: string;
-  confirmPassword?: string;
 }
 
 interface EmployeeFormProps {
@@ -31,16 +29,9 @@ interface EmployeeFormProps {
 
 const NAME_MIN = 3;
 const NAME_MAX = 120;
-const PASSWORD_MIN = 8;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function validate(
-  name: string,
-  email: string,
-  password: string,
-  confirmPassword: string,
-  isEdit: boolean,
-): FieldErrors {
+function validate(name: string, email: string): FieldErrors {
   const errors: FieldErrors = {};
 
   if (!name.trim()) {
@@ -53,20 +44,6 @@ function validate(
     errors.email = "O e-mail é obrigatório.";
   } else if (!EMAIL_PATTERN.test(email.trim())) {
     errors.email = "O e-mail é inválido.";
-  }
-
-  if (!isEdit) {
-    if (!password) {
-      errors.password = "A palavra-passe é obrigatória.";
-    } else if (password.length < PASSWORD_MIN) {
-      errors.password = `A palavra-passe deve ter pelo menos ${PASSWORD_MIN} caracteres.`;
-    }
-
-    if (!confirmPassword) {
-      errors.confirmPassword = "A confirmação da palavra-passe é obrigatória.";
-    } else if (confirmPassword !== password) {
-      errors.confirmPassword = "As palavras-passe não coincidem.";
-    }
   }
 
   return errors;
@@ -96,8 +73,6 @@ export default function EmployeeForm({
   const [name, setName] = useState(employee?.name ?? "");
   const [email, setEmail] = useState(employee?.email ?? "");
   const [role, setRole] = useState<Role>(initialRole);
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [photo, setPhoto] = useState<StoredImage | null>(employee?.avatar ?? null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -136,13 +111,7 @@ export default function EmployeeForm({
     event.preventDefault();
     setErrorMessage(null);
 
-    const errors = validate(
-      name,
-      email,
-      password,
-      confirmPassword,
-      isEdit,
-    );
+    const errors = validate(name, email);
     setFieldErrors(errors);
 
     if (Object.keys(errors).length > 0) {
@@ -175,8 +144,6 @@ export default function EmployeeForm({
         const response = await employeesApi.createEmployee({
           name: normalizedName,
           email: normalizedEmail,
-          password,
-          confirmPassword,
           role,
         });
         const saved = response.data;
@@ -184,8 +151,6 @@ export default function EmployeeForm({
           onSaved(saved);
         }
       }
-      setPassword("");
-      setConfirmPassword("");
       handleClose();
     } catch (error) {
       const failure = getApiError(error);
@@ -294,50 +259,10 @@ export default function EmployeeForm({
 
               {!isEdit && (
                 <>
-                  <div className="mb-3">
-                    <label htmlFor="employee-password" className="form-label">
-                      Palavra-passe
-                    </label>
-                    <input
-                      id="employee-password"
-                      type="password"
-                      className={`form-control ${fieldErrors.password ? "is-invalid" : ""}`}
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                    />
-                    {fieldErrors.password && (
-                      <div className="invalid-feedback">{fieldErrors.password}</div>
-                    )}
+                  <div className="form-text mb-3">
+                    O novo utilizador receberá um e-mail para confirmar a conta e definir a palavra-passe.
                   </div>
 
-                  <div className="mb-3">
-                    <label
-                      htmlFor="employee-confirm-password"
-                      className="form-label"
-                    >
-                      Confirmação da palavra-passe
-                    </label>
-                    <input
-                      id="employee-confirm-password"
-                      type="password"
-                      className={`form-control ${fieldErrors.confirmPassword ? "is-invalid" : ""}`}
-                      value={confirmPassword}
-                      onChange={(event) =>
-                        setConfirmPassword(event.target.value)
-                      }
-                    />
-                    {fieldErrors.confirmPassword && (
-                      <div className="invalid-feedback">
-                        {fieldErrors.confirmPassword}
-                      </div>
-                    )}
-                  </div>
-
-                  {role === "EMPLOYEE" && (
-                    <div className="form-text mb-3">
-                      Funcionários devem alterar a palavra-passe no primeiro acesso.
-                    </div>
-                  )}
                 </>
               )}
 

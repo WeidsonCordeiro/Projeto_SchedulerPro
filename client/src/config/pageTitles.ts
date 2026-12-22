@@ -17,6 +17,9 @@ const EXACT_PATH_TITLES: Record<string, string> = {
   "/forgot-password": "Recuperar palavra-passe",
   "/reset-password": "Redefinir palavra-passe",
   "/verify-email": "Verificar e-mail",
+  "/platform/login": "Administração da plataforma",
+  "/platform/activate": "Activar administrador global",
+  "/platform": "Plataforma",
   "/change-password": "Alterar palavra-passe",
   "/agendar": "Agendamento",
 };

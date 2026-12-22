@@ -13,13 +13,11 @@ async function validate(body: Record<string, unknown>) {
 const validPayload = {
   name: "Utilizador Teste",
   email: "user@example.com",
-  password: "password123",
-  confirmPassword: "password123",
   role: Role.EMPLOYEE,
 };
 
 describe("createUserValidator", () => {
-  it("aceita um payload válido", async () => {
+  it("aceita um payload válido sem palavra-passe", async () => {
     expect(await validate(validPayload)).toHaveLength(0);
   });
 
@@ -32,15 +30,8 @@ describe("createUserValidator", () => {
     ["name vazio", { name: "" }],
     ["name somente whitespace", { name: "   " }],
     ["email inválido", { email: "not-an-email" }],
-    ["password ausente", { password: undefined }],
-    ["password abaixo do mínimo", { password: "short" }],
-    ["confirmPassword diferente", { confirmPassword: "other-password" }],
     ["role inválida", { role: "SUPER_ADMIN" }],
   ])("rejeita %s", async (_, override) => {
     expect(await validate({ ...validPayload, ...override })).not.toHaveLength(0);
-  });
-
-  it("rejeita confirmação de senha ausente", async () => {
-    expect(await validate({ ...validPayload, confirmPassword: undefined })).not.toHaveLength(0);
   });
 });

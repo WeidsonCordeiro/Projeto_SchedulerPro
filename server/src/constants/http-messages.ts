@@ -49,6 +49,17 @@ export const HttpMessages = {
   EMAIL_ALREADY_EXISTS: "Já existe um usuário com este e-mail.",
 
   LOGOUT_SUCCESS: "Logout realizado com sucesso.",
+  PLATFORM_MFA_REQUIRED: "É necessário configurar o MFA antes do acesso administrativo.",
+  PLATFORM_MFA_INVALID: "Código MFA inválido.",
+  PLATFORM_ACTIVATION_INVALID: "Token de activação inválido.",
+  PLATFORM_BOOTSTRAP_REFUSED: "O bootstrap do administrador global foi recusado.",
+  PLATFORM_ADMIN_DISABLED: "Administrador global desactivado.",
+  PLATFORM_ACTIVATION_EMAIL_FAILED:
+    "O administrador foi criado, mas o e-mail de activação não foi enviado. Execute npm run reissue:platform-activation.",
+  PLATFORM_ACTIVATION_REISSUE_REFUSED:
+    "A reemissão do token de activação foi recusada.",
+  PLATFORM_ACTIVATION_REISSUE_EMAIL_FAILED:
+    "O token de activação foi reemitido, mas o e-mail não foi enviado. Execute novamente npm run reissue:platform-activation.",
 
   INVALID_USER: "Usuário inválido.",
   PASSWORD_CHANGED: "Senha alterada com sucesso.",

@@ -121,7 +121,7 @@ class AuthService {
       await session.commitTransaction();
       transactionCommitted = true;
 
-      await this.sendWelcomeEmail(user, company, dto.password);
+      await this.sendWelcomeEmail(user, company);
 
       return await this.authenticateWithSession(user);
     } catch (error) {
@@ -624,7 +624,6 @@ class AuthService {
   private async sendWelcomeEmail(
     user: UserDocument,
     company: CompanyDocument,
-    plainPassword?: string,
   ): Promise<void> {
     try {
       const loginUrl = `${env.frontend.FRONTEND_URL}/login`;
@@ -643,7 +642,6 @@ class AuthService {
         companyName: company.name,
         loginUrl,
         verificationUrl,
-        ...(plainPassword ? { temporaryPassword: plainPassword } : {}),
       });
 
       await this.resendProvider.send({
