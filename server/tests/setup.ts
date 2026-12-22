@@ -38,9 +38,12 @@ setTestEnv(
   "PLATFORM_TOTP_ENCRYPTION_KEY",
   "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 );
-setTestEnv("PLATFORM_BOOTSTRAP_EMAIL", "platform-admin@example.com");
-setTestEnv("PLATFORM_BOOTSTRAP_SECRET", "vitest-platform-bootstrap-secret");
-setTestEnv("PLATFORM_BOOTSTRAP_PASSWORD", "BootstrapPass123");
+setTestEnv("PLATFORM_INITIAL_ADMIN_EMAIL", "platform-admin@example.com");
+setTestEnv(
+  "PLATFORM_INITIAL_ADMIN_SECRET",
+  "vitest-platform-initial-admin-secret",
+);
+setTestEnv("PLATFORM_INITIAL_ADMIN_PASSWORD", "InitialAdminPass123");
 
 setTestEnv(
   "PUBLIC_APPOINTMENT_TOKEN_ENCRYPTION_KEYS",

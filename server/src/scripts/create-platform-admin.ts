@@ -1,13 +1,13 @@
 import mongoose from "mongoose";
 import { env } from "../config/env";
-import PlatformBootstrapService from "../modules/platform/services/PlatformBootstrapService";
+import PlatformInitialAdminService from "../modules/platform/services/PlatformInitialAdminService";
 
 async function main(): Promise<void> {
   await mongoose.connect(env.mongo.MONGO_URI);
-  await PlatformBootstrapService.runFromEnv();
+  await PlatformInitialAdminService.runFromEnv();
   await mongoose.disconnect();
   console.log(
-    "Bootstrap concluído. O administrador deve activar o MFA através do e-mail enviado.",
+    "Criação inicial concluída. O administrador deve activar o MFA através do e-mail enviado.",
   );
 }
 

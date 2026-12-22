@@ -16,19 +16,19 @@ import { platformActivationTemplate } from "../../../providers/mail/templates/pl
 import Logger from "../../../providers/logger";
 import PlatformAdministrator from "../models/PlatformAdministrator.model";
 import PlatformActivationToken from "../models/PlatformActivationToken.model";
-import PlatformBootstrap from "../models/PlatformBootstrap.model";
+import PlatformInitialAdmin from "../models/PlatformInitialAdmin.model";
 import PlatformAuditService from "./PlatformAuditService";
 import PlatformSettingsService from "./PlatformSettingsService";
 
-class PlatformBootstrapService {
+class PlatformInitialAdminService {
   public async runFromEnv(): Promise<void> {
-    const email = env.platform.BOOTSTRAP_EMAIL.trim().toLowerCase();
-    const secret = env.platform.BOOTSTRAP_SECRET;
-    const password = env.platform.BOOTSTRAP_PASSWORD;
+    const email = env.platform.INITIAL_ADMIN_EMAIL.trim().toLowerCase();
+    const secret = env.platform.INITIAL_ADMIN_SECRET;
+    const password = env.platform.INITIAL_ADMIN_PASSWORD;
 
     if (!email || !secret || !password) {
       throw new AppError(
-        HttpMessages.PLATFORM_BOOTSTRAP_REFUSED,
+        HttpMessages.PLATFORM_INITIAL_ADMIN_REFUSED,
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -37,7 +37,7 @@ class PlatformBootstrapService {
   }
 
   public async reissueFromEnv(): Promise<void> {
-    const secret = env.platform.BOOTSTRAP_SECRET;
+    const secret = env.platform.INITIAL_ADMIN_SECRET;
 
     if (!secret) {
       throw new AppError(
@@ -54,16 +54,16 @@ class PlatformBootstrapService {
     secret: string;
     password: string;
   }): Promise<{ administratorId: string; activationToken: string }> {
-    if (input.secret !== env.platform.BOOTSTRAP_SECRET) {
+    if (input.secret !== env.platform.INITIAL_ADMIN_SECRET) {
       throw new AppError(
-        HttpMessages.PLATFORM_BOOTSTRAP_REFUSED,
+        HttpMessages.PLATFORM_INITIAL_ADMIN_REFUSED,
         HttpStatus.FORBIDDEN,
       );
     }
 
     if (input.password.length < 8) {
       throw new AppError(
-        HttpMessages.PLATFORM_BOOTSTRAP_REFUSED,
+        HttpMessages.PLATFORM_INITIAL_ADMIN_REFUSED,
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -81,13 +81,13 @@ class PlatformBootstrapService {
       const existingAdmin = await PlatformAdministrator.findOne().session(
         session,
       );
-      const bootstrap = await PlatformBootstrap.findOne({ key: "global" }).session(
-        session,
-      );
+      const initialAdmin = await PlatformInitialAdmin.findOne({
+        key: "global",
+      }).session(session);
 
-      if (existingAdmin || bootstrap?.consumedAt) {
+      if (existingAdmin || initialAdmin?.consumedAt) {
         throw new AppError(
-          HttpMessages.PLATFORM_BOOTSTRAP_REFUSED,
+          HttpMessages.PLATFORM_INITIAL_ADMIN_REFUSED,
           HttpStatus.CONFLICT,
         );
       }
@@ -118,7 +118,7 @@ class PlatformBootstrapService {
         { session },
       );
 
-      await PlatformBootstrap.findOneAndUpdate(
+      await PlatformInitialAdmin.findOneAndUpdate(
         { key: "global" },
         {
           key: "global",
@@ -139,7 +139,7 @@ class PlatformBootstrapService {
 
     await PlatformAuditService.record({
       actorId: administratorId,
-      operation: "PLATFORM_BOOTSTRAP",
+      operation: "PLATFORM_INITIAL_ADMIN_CREATED",
       reason: "Criação do primeiro administrador global",
       after: { status: PlatformAdministratorStatus.PENDING_MFA },
     });
@@ -156,7 +156,7 @@ class PlatformBootstrapService {
   public async reissue(input: {
     secret: string;
   }): Promise<{ administratorId: string; activationToken: string }> {
-    if (input.secret !== env.platform.BOOTSTRAP_SECRET) {
+    if (input.secret !== env.platform.INITIAL_ADMIN_SECRET) {
       throw new AppError(
         HttpMessages.PLATFORM_ACTIVATION_REISSUE_REFUSED,
         HttpStatus.FORBIDDEN,
@@ -173,14 +173,14 @@ class PlatformBootstrapService {
     try {
       session.startTransaction();
 
-      const bootstrap = await PlatformBootstrap.findOne({ key: "global" }).session(
-        session,
-      );
+      const initialAdmin = await PlatformInitialAdmin.findOne({
+        key: "global",
+      }).session(session);
       const administrators = await PlatformAdministrator.find().session(session);
 
       if (
-        !bootstrap?.consumedAt ||
-        !bootstrap.administratorId ||
+        !initialAdmin?.consumedAt ||
+        !initialAdmin.administratorId ||
         administrators.length !== 1
       ) {
         throw new AppError(
@@ -192,7 +192,8 @@ class PlatformBootstrapService {
       const administrator = administrators[0];
 
       if (
-        administrator._id.toString() !== bootstrap.administratorId.toString() ||
+        administrator._id.toString() !==
+          initialAdmin.administratorId.toString() ||
         administrator.status !== PlatformAdministratorStatus.PENDING_MFA
       ) {
         throw new AppError(
@@ -253,7 +254,7 @@ class PlatformBootstrapService {
     await Promise.all([
       PlatformAdministrator.syncIndexes(),
       PlatformActivationToken.syncIndexes(),
-      PlatformBootstrap.syncIndexes(),
+      PlatformInitialAdmin.syncIndexes(),
     ]);
   }
 
@@ -282,4 +283,4 @@ class PlatformBootstrapService {
   }
 }
 
-export default new PlatformBootstrapService();
+export default new PlatformInitialAdminService();

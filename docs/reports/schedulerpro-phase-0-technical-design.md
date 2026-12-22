@@ -18,7 +18,7 @@ A Fase 0 definiu o desenho técnico necessário para implementar as fundações 
 Ficaram definidos:
 
 - a convenção `SCHEDULERPRO_CIVIL_TIME_V1` para horário de verão;
-- o bootstrap do primeiro administrador global, com activação MFA por token de uso único;
+- a criação inicial do primeiro administrador global, com activação MFA por token de uso único;
 - o contrato de `CompanyAccessPolicy`;
 - os modelos mínimos;
 - índices, transacções, idempotência e concorrência;
@@ -88,7 +88,7 @@ O selector actual aceita qualquer fuso IANA válido. A convenção aplica-se a q
 - Tolerância de três dias de calendário, distinta de 72 horas.
 - Período histórico inalterado após mudança posterior do fuso da empresa.
 
-### B.2 Bootstrap do administrador global
+### B.2 Criação inicial do administrador global
 
 **Decisão:** um comando de operação, executado uma vez no ambiente, cria o primeiro `PlatformAdministrator`. O administrador global não se regista em `/register` e não confirma e-mail como uma empresa.
 
@@ -105,14 +105,14 @@ O selector actual aceita qualquer fuso IANA válido. A convenção aplica-se a q
 
 **Comando**
 
-1. O comando lê `PLATFORM_BOOTSTRAP_EMAIL`, `PLATFORM_BOOTSTRAP_SECRET` e `PLATFORM_BOOTSTRAP_PASSWORD` do ambiente. Nenhum destes valores fica no código.
+1. O comando lê `PLATFORM_INITIAL_ADMIN_EMAIL`, `PLATFORM_INITIAL_ADMIN_SECRET` e `PLATFORM_INITIAL_ADMIN_PASSWORD` do ambiente. Nenhum destes valores fica no código.
 2. Recusa a execução se já existir qualquer administrador global.
-3. Recusa a execução se o bootstrap já tiver sido consumido.
+3. Recusa a execução se a criação inicial já tiver sido consumida.
 4. Cria o administrador com estado `pending_mfa`, palavra-passe definida no acto e hash bcrypt, no mesmo padrão de `PasswordProvider`.
 5. Gera um token de activação com finalidade `PLATFORM_MFA_ACTIVATION`. Persiste apenas o hash do token, com `expiresAt` e `usedAt`.
-6. Envia por Resend um e-mail para `PLATFORM_BOOTSTRAP_EMAIL` com o link `{FRONTEND_URL}/platform/activate?token=...`. O e-mail não contém palavra-passe nem segredo TOTP.
+6. Envia por Resend um e-mail para `PLATFORM_INITIAL_ADMIN_EMAIL` com o link `{FRONTEND_URL}/platform/activate?token=...`. O e-mail não contém palavra-passe nem segredo TOTP.
 7. Grava auditoria da criação.
-8. Marca o bootstrap como consumido.
+8. Marca a criação inicial como consumida.
 
 **Segurança obrigatória do token de activação**
 
@@ -128,7 +128,7 @@ O selector actual aceita qualquer fuso IANA válido. A convenção aplica-se a q
 
 **MFA:** TOTP. É a recomendação da especificação e não depende de e-mail como único factor. A Fase 1 implementa TOTP com `crypto` do Node, sem biblioteca nova. O segredo é cifrado com `PLATFORM_TOTP_ENCRYPTION_KEY`.
 
-**Prevenção de duplicação:** índice único no e-mail do administrador e documento singleton de bootstrap.
+**Prevenção de duplicação:** índice único no e-mail do administrador e documento singleton da criação inicial.
 
 **Acesso**
 
@@ -139,12 +139,12 @@ O selector actual aceita qualquer fuso IANA válido. A convenção aplica-se a q
 
 **Recuperação**
 
-O mecanismo de recuperação de emergência permanece separado do bootstrap inicial.
+O mecanismo de recuperação de emergência permanece separado da criação inicial.
 
 - Um administrador activo pode repor o MFA de outro, com motivo e auditoria.
 - A recuperação de emergência usa um segredo distinto, `PLATFORM_RECOVERY_SECRET`, de uso único, também fora do código.
-- A recuperação não cria um segundo bootstrap e não reabre o comando inicial.
-- A recuperação não reutiliza o token de activação do bootstrap.
+- A recuperação não cria uma segunda criação inicial e não reabre o comando inicial.
+- A recuperação não reutiliza o token de activação da criação inicial.
 
 **Alternativa rejeitada:** criar o primeiro administrador por rota pública. A especificação proíbe criação pública de administradores.
 
@@ -278,7 +278,7 @@ O desenho para a Fase 1 e seguintes é este.
 | `PlatformAdministrator` | email único, passwordHash, status `pending_mfa` / `active` / `disabled`, totpSecret cifrado, permissions, createdAt | 1 |
 | `PlatformSession` | administratorId, startedAt, lastActivityAt, revokedAt | 1 |
 | `PlatformActivationToken` | administratorId, tokenHash, purpose `PLATFORM_MFA_ACTIVATION`, expiresAt, usedAt | 1 |
-| `PlatformBootstrap` | singleton, consumedAt | 1 |
+| `PlatformInitialAdmin` | singleton, consumedAt | 1 |
 | `PlatformSettings` | `requireCompanyApproval` inicial `true` | 1 |
 | `PriceBook` | planCode `barbearia`, country, currency, founderAmount, standardAmount, active, vigência, autor | 4 |
 | `Company` | acrescentar `country`, `approvalRequired`, `approvalStatus` | 1 e 2 |
@@ -408,7 +408,7 @@ Segredos distintos. O middleware de tenant recusa token de plataforma. `requireP
 
 **Sessões:** colecção própria, revogáveis, com idle e timeout absolutos no mesmo espírito de `SessionConfig`. Uma sessão revogada não pode ser reutilizada.
 
-**Rotas:** prefixo `/api/platform`, rate limit próprio, MFA obrigatório depois do bootstrap. Não existe rota pública de criação de administrador.
+**Rotas:** prefixo `/api/platform`, rate limit próprio, MFA obrigatório depois da criação inicial. Não existe rota pública de criação de administrador.
 
 **Palavra-passe em claro**
 
@@ -535,7 +535,7 @@ O login, o refresh, o logout e o RBAC de tenant mantêm-se. Os cookies de plataf
 - P7, retenção e anonimização.
 - Procedimento administrativo futuro para reutilizar uma empresa antiga.
 - Nomes definitivos de ficheiros e colecções, desde que o contrato desta fase se mantenha.
-- Recuperação de emergência completa, separada do bootstrap, a detalhar quando for autorizada.
+- Recuperação de emergência completa, separada da criação inicial, a detalhar quando for autorizada.
 - Integração da `CompanyAccessPolicy` nos endpoints, na Fase 5.
 
 Nenhuma destas pendências impede o desenho da Fase 1. A TOTP fica resolvida na Fase 1 com `crypto` do Node.
@@ -546,7 +546,7 @@ Nenhuma destas pendências impede o desenho da Fase 1. A TOTP fica resolvida na 
 
 A Fase 1, autorizada depois desta validação, poderá criar:
 
-- `PlatformAdministrator`, sessão, MFA, bootstrap e activação;
+- `PlatformAdministrator`, sessão, MFA, criação inicial e activação;
 - settings e `requireCompanyApproval`;
 - modelo mínimo de assinatura e aprovação;
 - `CompanyAccessPolicy` mínima;

@@ -1,10 +1,10 @@
 import mongoose from "mongoose";
 import { env } from "../config/env";
-import PlatformBootstrapService from "../modules/platform/services/PlatformBootstrapService";
+import PlatformInitialAdminService from "../modules/platform/services/PlatformInitialAdminService";
 
 async function main(): Promise<void> {
   await mongoose.connect(env.mongo.MONGO_URI);
-  await PlatformBootstrapService.reissueFromEnv();
+  await PlatformInitialAdminService.reissueFromEnv();
   await mongoose.disconnect();
   console.log(
     "Reemissão concluída. O administrador deve activar o MFA através do e-mail enviado.",

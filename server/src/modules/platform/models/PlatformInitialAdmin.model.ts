@@ -1,6 +1,6 @@
 import { HydratedDocument, Schema, Types, model } from "mongoose";
 
-export interface IPlatformBootstrap {
+export interface IPlatformInitialAdmin {
   key: "global";
   consumedAt?: Date | null;
   administratorId?: Types.ObjectId | null;
@@ -8,7 +8,7 @@ export interface IPlatformBootstrap {
   updatedAt: Date;
 }
 
-const PlatformBootstrapSchema = new Schema<IPlatformBootstrap>(
+const PlatformInitialAdminSchema = new Schema<IPlatformInitialAdmin>(
   {
     key: {
       type: String,
@@ -29,17 +29,17 @@ const PlatformBootstrapSchema = new Schema<IPlatformBootstrap>(
   {
     timestamps: true,
     versionKey: false,
-    collection: "platform_bootstrap",
+    collection: "platform_initial_admin",
   },
 );
 
-export type PlatformBootstrapDocument = HydratedDocument<IPlatformBootstrap> & {
+export type PlatformInitialAdminDocument = HydratedDocument<IPlatformInitialAdmin> & {
   _id: Types.ObjectId;
 };
 
-const PlatformBootstrap = model<IPlatformBootstrap>(
-  "PlatformBootstrap",
-  PlatformBootstrapSchema,
+const PlatformInitialAdmin = model<IPlatformInitialAdmin>(
+  "PlatformInitialAdmin",
+  PlatformInitialAdminSchema,
 );
 
-export default PlatformBootstrap;
+export default PlatformInitialAdmin;

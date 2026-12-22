@@ -19,7 +19,7 @@
     "test:coverage": "node scripts/run-vitest.mjs run --coverage",
     "start": "node dist/server.js",
     "clean": "rimraf dist",
-    "bootstrap:platform-admin": "tsx src/scripts/bootstrap-platform-admin.ts",
+    "create:platform-admin": "tsx src/scripts/create-platform-admin.ts",
     "reissue:platform-activation": "tsx src/scripts/reissue-platform-activation.ts"
   },
   "devDependencies": {

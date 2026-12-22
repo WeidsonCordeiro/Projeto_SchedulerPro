@@ -676,13 +676,13 @@ Permissões: `PLATFORM_COMPANY_READ`, `PLATFORM_PAYMENT_RECORD`, `PLATFORM_COMPA
 
 **Requisitos aprovados**
 
-- Procedimento seguro de bootstrap.
+- Procedimento seguro de criação inicial.
 - Sem credenciais fixas.
 - Sem senhas no código.
 - Sem criação pública de administradores.
 - MFA obrigatório.
 - Auditoria da criação.
-- Protecção contra execução indevida ou repetida do bootstrap.
+- Protecção contra execução indevida ou repetida da criação inicial.
 - Recuperação segura de acesso.
 
 **Recomendação técnica, não decisão comercial:** um comando de operação, corrido uma vez no ambiente, lê o e-mail e um segredo de uso único a partir do ambiente ou de um cofre, cria o primeiro `PlatformAdministrator` inactivo até o MFA ficar configurado, grava auditoria e recusa nova execução se já existir administrador. A recuperação posterior passa por outro administrador activo ou por um procedimento de emergência igualmente auditado, sem senha no repositório. O mecanismo concreto continua recomendação. Não se implementa nesta tarefa.
@@ -826,7 +826,7 @@ Não restam as ambiguidades anteriores sobre o início do período pago durante 
 | M1 | Resolvido na especificação. Aprovação com `pending`, `approved`, `rejected`, `not_required` e `requireCompanyApproval` | Secção 3 |
 | M2 | Resolvido na especificação. Primeiro pagamento durante o teste começa em `trialEndsAt`. Renovação e regularização seguem P2 e P9 | Secções 4.5 e 4.6 |
 | M3 | Resolvido na especificação. Pagamento ligado à assinatura, intervalo `[periodStart, periodEnd)`, dia original preservado, regularização da opção B | Secções 4.3, 4.4 e 4.5 |
-| M4 | Requisito de MFA, sessões e auditoria documentado. Factor concreto e bootstrap são recomendação técnica | Secção 13 |
+| M4 | Requisito de MFA, sessões e auditoria documentado. Factor concreto e criação inicial são recomendação técnica | Secção 13 |
 | M5 | Critérios de concorrência na secção 18. Não foram executados | Secção 18 |
 | C1 | `past_due` durante a tolerância não bloqueia o acesso | Secções 4.5 e 6.1 |
 | C2 | `Company.isActive` separado da autorização efectiva, em APIs, páginas públicas e jobs | Secção 6.2 |
@@ -999,7 +999,7 @@ P7 continua pendente e não autoriza eliminação automática. Não bloqueia a a
 
 A convenção técnica de horário de verão continua por definir e deve ser documentada na Fase 0, antes do cálculo comercial. Não é decisão comercial em aberto.
 
-O bootstrap do primeiro administrador e o contrato de `CompanyAccessPolicy` precisam de detalhamento técnico na Fase 0.
+A criação inicial do primeiro administrador e o contrato de `CompanyAccessPolicy` precisam de detalhamento técnico na Fase 0.
 
 H3 continua por implementar. Não se afirma que todos os fluxos estão prontos para implementação sem ressalvas.
 
@@ -1015,7 +1015,7 @@ H3 continua por implementar. Não se afirma que todos os fluxos estão prontos p
 ### Dependências técnicas
 
 - Convenção determinística de horário de verão, com Luxon, a documentar na Fase 0, antes da implementação.
-- Mecanismo concreto de bootstrap do primeiro administrador, ainda recomendação, a detalhar na Fase 0.
+- Mecanismo concreto de criação inicial do primeiro administrador, ainda recomendação, a detalhar na Fase 0.
 - Contrato de `CompanyAccessPolicy`, a detalhar na Fase 0.
 - Implementação e testes de H3, autorização efectiva, transições idempotentes e aviso de 24 horas.
 

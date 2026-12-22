@@ -29,9 +29,9 @@ O primeiro administrador continua a nascer só pelo comando operacional no servi
 
 ### F1-01 — Falha de envio Resend sem recuperação
 
-O bootstrap deixou de devolver sucesso quando o e-mail falha.
+A criação inicial deixou de devolver sucesso quando o e-mail falha.
 
-- Se o Resend envia o e-mail, `npm run bootstrap:platform-admin` termina com sucesso e indica que a activação segue por e-mail.
+- Se o Resend envia o e-mail, `npm run create:platform-admin` termina com sucesso e indica que a activação segue por e-mail.
 - Se o envio falha, a conta permanece `pending_mfa`, o comando termina com código diferente de zero e a mensagem indica que o administrador foi criado mas o envio falhou, com o comando de reemissão.
 - O token em claro não aparece em logs, mensagens de erro nem stdout.
 
@@ -39,10 +39,10 @@ Foi criado o comando `npm run reissue:platform-activation` (`server/src/scripts/
 
 Regras da reemissão:
 
-- exige `PLATFORM_BOOTSTRAP_SECRET`;
-- só corre se o bootstrap já tiver sido consumido, existir exactamente um administrador e o estado for `pending_mfa`;
+- exige `PLATFORM_INITIAL_ADMIN_SECRET`;
+- só corre se a criação inicial já tiver sido consumida, existir exactamente um administrador e o estado for `pending_mfa`;
 - recusa conta `active` ou `disabled`;
-- não cria outro administrador e não reabre o bootstrap;
+- não cria outro administrador e não reabre a criação inicial;
 - invalida tokens anteriores ainda não usados;
 - gera token novo, grava só o hash, prazo de 24 h, finalidade `PLATFORM_MFA_ACTIVATION`;
 - se o e-mail falhar, o comando falha de forma explícita;
@@ -113,8 +113,8 @@ Na primeira execução completa do cliente, `src/app/App.test.tsx` falhou por ti
 
 Casos essenciais cobertos e executados:
 
-- bootstrap único e recusa da segunda execução;
-- falha de e-mail no bootstrap, com a conta a permanecer `pending_mfa`;
+- criação inicial única e recusa da segunda execução;
+- falha de e-mail na criação inicial, com a conta a permanecer `pending_mfa`;
 - reemissão sem criar outro administrador e com invalidação do token anterior;
 - falha de e-mail na reemissão;
 - recusa de reemissão depois da conta activa;
