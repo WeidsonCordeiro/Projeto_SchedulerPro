@@ -19,6 +19,7 @@ export const HttpMessages = {
   INVALID_CREDENTIALS: "Email ou senha inválidos.",
   PASSWORD_CHANGE_REQUIRED: "É necessário alterar a senha antes de prosseguir.",
   TIMEZONE_INVALID: "Timezone IANA inválido.",
+  TIMEZONE_REQUIRED: "O timezone é obrigatório.",
 
   /*Usuario*/
   USER_DISABLED: "Usuário desativado.",
@@ -49,6 +50,27 @@ export const HttpMessages = {
   EMAIL_ALREADY_EXISTS: "Já existe um usuário com este e-mail.",
 
   LOGOUT_SUCCESS: "Logout realizado com sucesso.",
+  PLATFORM_MFA_REQUIRED: "É necessário configurar o MFA antes do acesso administrativo.",
+  PLATFORM_MFA_INVALID: "Código MFA inválido.",
+  PLATFORM_ACTIVATION_INVALID: "Token de activação inválido.",
+  PLATFORM_INITIAL_ADMIN_REFUSED:
+    "A criação inicial do administrador global foi recusada.",
+  PLATFORM_ADMIN_DISABLED: "Administrador global desactivado.",
+  PLATFORM_ACTIVATION_EMAIL_FAILED:
+    "O administrador foi criado, mas o e-mail de activação não foi enviado. Execute npm run reissue:platform-activation.",
+  PLATFORM_ACTIVATION_REISSUE_REFUSED:
+    "A reemissão do token de activação foi recusada.",
+  PLATFORM_ACTIVATION_REISSUE_EMAIL_FAILED:
+    "O token de activação foi reemitido, mas o e-mail não foi enviado. Execute novamente npm run reissue:platform-activation.",
+  PLATFORM_REGISTRATION_NOT_FOUND: "Registo não encontrado.",
+  PLATFORM_REGISTRATION_DECISION_REFUSED:
+    "A decisão sobre o registo foi recusada.",
+  PLATFORM_TRIAL_EXTENSION_REFUSED: "A extensão do teste foi recusada.",
+  COUNTRY_INVALID: "O país deve ser PT ou BR.",
+  REGISTER_PENDING_EMAIL:
+    "Conta criada. Confirme o e-mail para continuar.",
+  RESEND_VERIFICATION:
+    "Se a conta existir e o e-mail ainda não estiver confirmado, será enviado um novo e-mail de confirmação.",
 
   INVALID_USER: "Usuário inválido.",
   PASSWORD_CHANGED: "Senha alterada com sucesso.",
@@ -75,6 +97,24 @@ export const HttpMessages = {
     "A empresa está desactivada. Esta operação não está disponível.",
   COMPANY_INACTIVE_ACCESS:
     "A empresa está desactivada. O acesso ao sistema não está disponível.",
+  COMPANY_FIRST_ACTIVATION_REQUIRED:
+    "A primeira activação ocorre automaticamente no início do período experimental.",
+  COMPANY_OPERATION_REQUEST_REQUIRED:
+    "A alteração operacional da empresa passa a ser feita por pedido ao administrador global.",
+  OPERATION_REQUEST_CREATED: "Pedido operacional registado.",
+  OPERATION_REQUESTS_FOUND: "Pedidos operacionais encontrados.",
+  OPERATION_REQUEST_DECIDED: "Pedido operacional decidido.",
+  OPERATION_REQUEST_PENDING_EXISTS:
+    "Já existe um pedido pendente deste tipo para a empresa.",
+  OPERATION_REQUEST_INVALID:
+    "O pedido operacional não é válido para o estado actual da empresa.",
+  OPERATION_REQUEST_NOT_FOUND: "Pedido operacional não encontrado.",
+  OPERATION_REQUEST_DECISION_REFUSED:
+    "A decisão deste pedido operacional foi recusada.",
+  OPERATION_REQUEST_STALE:
+    "O pedido operacional já não é compatível com o estado actual da empresa.",
+  OPERATION_REQUEST_STATUS_INVALID:
+    "O estado do pedido deve ser pending, approved ou rejected.",
   COMPANY_LOGO_UPDATED: "Logo da empresa atualizada com sucesso.",
   COMPANY_LOGO_REMOVED: "Logo da empresa removida com sucesso.",
 

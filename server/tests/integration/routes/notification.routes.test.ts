@@ -219,4 +219,30 @@ describe("Notificações HTTP integration", () => {
     expect(response.status).toBe(400);
     expect(notificationRepository.markAsRead).not.toHaveBeenCalled();
   });
+
+  it("OWNER consulta notificações com a empresa operacionalmente inactiva", async () => {
+    companyRepository.findById.mockResolvedValue({ isActive: false });
+
+    const response = await request(app).get("/api/notifications");
+
+    expect(response.status).toBe(200);
+    expect(notificationRepository.findByUser).toHaveBeenCalledWith(
+      ids.companyA,
+      ids.userA,
+      50,
+    );
+  });
+
+  it.each([Role.ADMIN, Role.MANAGER, Role.EMPLOYEE])(
+    "%s não consulta notificações com a empresa operacionalmente inactiva",
+    async (role) => {
+      authUser.value = { userId: ids.userA, companyId: ids.companyA, role };
+      companyRepository.findById.mockResolvedValue({ isActive: false });
+
+      const response = await request(app).get("/api/notifications");
+
+      expect(response.status).toBe(403);
+      expect(notificationRepository.findByUser).not.toHaveBeenCalled();
+    },
+  );
 });

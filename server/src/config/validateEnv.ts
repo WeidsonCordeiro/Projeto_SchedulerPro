@@ -22,6 +22,9 @@ const REQUIRED_ENV_VARIABLES = [
   "EMAIL_VERIFICATION_SECRET",
   "PUBLIC_APPOINTMENT_TOKEN_ENCRYPTION_KEYS",
   "PUBLIC_APPOINTMENT_TOKEN_ENCRYPTION_ACTIVE_VERSION",
+  "PLATFORM_JWT_SECRET",
+  "PLATFORM_REFRESH_SECRET",
+  "PLATFORM_TOTP_ENCRYPTION_KEY",
 ] as const;
 
 const KEY_VERSION_REGEX = /^[A-Za-z0-9_-]{1,32}$/;
@@ -142,7 +145,27 @@ export function validateEnv(): void {
   }
 
   validatePublicAppointmentTokenEncryption();
+  validatePlatformTotpEncryptionKey();
   validateAppointmentExpirationInterval();
+}
+
+function validatePlatformTotpEncryptionKey(): void {
+  const encodedKey = process.env.PLATFORM_TOTP_ENCRYPTION_KEY;
+
+  if (!encodedKey?.trim()) {
+    return;
+  }
+
+  const decodedKey = Buffer.from(encodedKey, "base64");
+
+  if (
+    decodedKey.length !== ENCRYPTION_KEY_LENGTH ||
+    decodedKey.toString("base64") !== encodedKey
+  ) {
+    fail(
+      "PLATFORM_TOTP_ENCRYPTION_KEY deve ser uma chave Base64 canónica de exactamente 32 bytes.",
+    );
+  }
 }
 
 function validateAppointmentExpirationInterval(): void {

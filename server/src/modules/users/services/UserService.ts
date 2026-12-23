@@ -28,6 +28,9 @@ import { env } from "../../../config/env";
 import { Role, canAssignRole, canManageUser } from "../../../constants/roles";
 import JwtProvider from "../../../providers/security/JwtProvider";
 import { TokenType } from "../../../constants/token-type";
+import { TokenExpiration } from "../../../constants/token-expiration";
+import PasswordResetRepository from "../../auth/repositories/PasswordResetRepository";
+import { randomBytes } from "crypto";
 import type { UserDocument } from "../models/User.model";
 import imageProvider from "../../../providers/images/CloudinaryImageProvider";
 import {
@@ -43,6 +46,7 @@ class UserService {
   private readonly companyRepository = CompanyRepository;
   private readonly jwtProvider = JwtProvider;
   private readonly imageProvider = imageProvider;
+  private readonly passwordResetRepository = PasswordResetRepository;
 
   /**
    * ==========================================================
@@ -79,7 +83,9 @@ class UserService {
       throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
     }
 
-    const passwordHash = await this.passwordProvider.hash(dto.password);
+    const passwordHash = await this.passwordProvider.hash(
+      randomBytes(32).toString("hex"),
+    );
 
     const user = await this.userRepository.create({
       name: dto.name,
@@ -87,7 +93,7 @@ class UserService {
       passwordHash,
       role: dto.role,
       companyId: new Types.ObjectId(companyId),
-      mustChangePassword: dto.role === Role.EMPLOYEE,
+      mustChangePassword: false,
     });
 
     const loginUrl = `${env.frontend.FRONTEND_URL}/login`;
@@ -101,12 +107,27 @@ class UserService {
 
     const verificationUrl = `${env.frontend.FRONTEND_URL}/verify-email?token=${verificationToken}`;
 
+    const resetToken = this.jwtProvider.generateResetPasswordToken({
+      userId: user.id,
+      companyId: user.companyId.toString(),
+      role: user.role,
+      type: TokenType.RESET_PASSWORD,
+    });
+
+    await this.passwordResetRepository.create({
+      userId: user.id,
+      token: resetToken,
+      expiresAt: new Date(Date.now() + TokenExpiration.RESET_PASSWORD_TOKEN),
+    });
+
+    const setPasswordUrl = `${env.frontend.FRONTEND_URL}/reset-password?token=${resetToken}`;
+
     const html = welcomeTemplate({
       name: user.name,
       companyName: company.name,
       loginUrl,
       verificationUrl,
-      temporaryPassword: dto.password,
+      setPasswordUrl,
     });
 
     try {

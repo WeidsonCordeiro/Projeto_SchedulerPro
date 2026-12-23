@@ -25,6 +25,11 @@ declare global {
         clientId?: string;
         sessionId?: string;
       };
+      platformAdmin?: {
+        administratorId: string;
+        sessionId: string;
+        permissions: string[];
+      };
       requestId?: string;
     }
   }

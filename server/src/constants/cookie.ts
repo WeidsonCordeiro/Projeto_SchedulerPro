@@ -3,4 +3,8 @@ export const CookieConfig = {
   REFRESH_TOKEN_NAME: "refreshToken",
   ACCESS_TOKEN_MAX_AGE: 15 * 60 * 1000,
   REFRESH_TOKEN_MAX_AGE: 8 * 60 * 60 * 1000,
+  PLATFORM_ACCESS_TOKEN_NAME: "platformAccessToken",
+  PLATFORM_REFRESH_TOKEN_NAME: "platformRefreshToken",
+  PLATFORM_ACCESS_TOKEN_MAX_AGE: 15 * 60 * 1000,
+  PLATFORM_REFRESH_TOKEN_MAX_AGE: 8 * 60 * 60 * 1000,
 };

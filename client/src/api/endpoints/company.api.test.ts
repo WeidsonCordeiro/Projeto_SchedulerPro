@@ -152,34 +152,17 @@ describe("companyApi", () => {
     });
   });
 
-  it("patches /companies/:id/activate", async () => {
-    vi.mocked(apiClient.patch).mockResolvedValue({
+  it("posts /companies/:id/operation-requests", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({
       data: { success: true, message: "ok", data: null },
     });
 
-    await companyApi.activateCompany("abc123");
+    await companyApi.createOperationRequest("abc123", { type: "deactivate" });
 
-    expect(apiClient.patch).toHaveBeenCalledWith("/companies/abc123/activate");
-  });
-
-  it("patches /companies/:id/deactivate", async () => {
-    vi.mocked(apiClient.patch).mockResolvedValue({
-      data: { success: true, message: "ok", data: null },
-    });
-
-    await companyApi.deactivateCompany("abc123");
-
-    expect(apiClient.patch).toHaveBeenCalledWith("/companies/abc123/deactivate");
-  });
-
-  it("propagates API errors during deactivate", async () => {
-    vi.mocked(apiClient.patch).mockRejectedValue(
-      httpError(403, { message: "Operação não permitida." }),
+    expect(apiClient.post).toHaveBeenCalledWith(
+      "/companies/abc123/operation-requests",
+      { type: "deactivate" },
     );
-
-    await expect(companyApi.deactivateCompany("abc123")).rejects.toMatchObject({
-      response: { status: 403 },
-    });
   });
 
   it("deletes /companies/:id (soft delete)", async () => {

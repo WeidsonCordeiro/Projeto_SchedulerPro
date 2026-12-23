@@ -45,7 +45,7 @@ describe("soft delete nos repositories", () => {
 
   it.each([
     ["activate", () => UserRepository.activate(id), { isActive: true }],
-    ["deactivate", () => UserRepository.deactivate(id), { isActive: false }],
+    ["deactivate", () => UserRepository.deactivate(id), { isActive: false, companyDeactivationSuspended: false }],
     ["updatePassword", () => UserRepository.updatePassword(id, "hash"), { passwordHash: "hash" }],
     ["verifyEmail", () => UserRepository.verifyEmail(id), { emailVerified: true }],
   ])("UserRepository.%s filtra usuários deletados", async (_name, operation, update) => {

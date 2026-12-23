@@ -43,9 +43,17 @@ export const registerValidator = [
     .isLength({ min: 3, max: 120 })
     .withMessage("O nome da empresa deve possuir entre 3 e 120 caracteres."),
   body("company.timezone")
-    .optional()
+    .exists({ checkFalsy: true })
+    .withMessage("O timezone é obrigatório.")
+    .bail()
     .isString()
     .withMessage("O timezone deve ser um texto.")
     .custom((value) => isValidIanaTimezone(value))
     .withMessage("Timezone IANA inválido."),
+  body("company.country")
+    .trim()
+    .notEmpty()
+    .withMessage("O país é obrigatório.")
+    .isIn(["PT", "BR"])
+    .withMessage("O país deve ser PT ou BR."),
 ];

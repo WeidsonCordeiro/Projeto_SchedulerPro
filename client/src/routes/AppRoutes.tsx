@@ -20,6 +20,7 @@ const ReportsPage = lazy(() => import("../pages/reports/ReportsPage"));
 const CompanyPage = lazy(() => import("../pages/company/CompanyPage"));
 const LoginPage = lazy(() => import("../pages/LoginPage"));
 const RegisterPage = lazy(() => import("../pages/RegisterPage"));
+const RegisterPendingPage = lazy(() => import("../pages/RegisterPendingPage"));
 const ChangePasswordPage = lazy(() => import("../pages/ChangePasswordPage"));
 const ForgotPasswordPage = lazy(() => import("../pages/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("../pages/ResetPasswordPage"));
@@ -35,6 +36,11 @@ const PublicAppointmentPage = lazy(
 const PublicBookingPage = lazy(() => import("../pages/public/PublicBookingPage"));
 const ClientInvitePage = lazy(() => import("../pages/public/ClientInvitePage"));
 const NotFoundPage = lazy(() => import("../pages/NotFoundPage"));
+const PlatformLoginPage = lazy(() => import("../pages/platform/PlatformLoginPage"));
+const PlatformActivatePage = lazy(
+  () => import("../pages/platform/PlatformActivatePage"),
+);
+const PlatformHomePage = lazy(() => import("../pages/platform/PlatformHomePage"));
 
 function lazyPage(Page: ComponentType) {
   return (
@@ -75,6 +81,10 @@ export default function AppRoutes() {
 
       <Route path="/reset-password" element={lazyPage(ResetPasswordPage)} />
       <Route path="/verify-email" element={lazyPage(VerifyEmailPage)} />
+      <Route path="/register/pending" element={lazyPage(RegisterPendingPage)} />
+      <Route path="/platform/login" element={lazyPage(PlatformLoginPage)} />
+      <Route path="/platform/activate" element={lazyPage(PlatformActivatePage)} />
+      <Route path="/platform" element={lazyPage(PlatformHomePage)} />
 
       {/**
         Convite de conta CLIENT: `/convite/cliente/:token`.

@@ -1,0 +1,183 @@
+import { Router } from "express";
+import { body } from "express-validator";
+import PlatformAuthController from "../controllers/PlatformAuthController";
+import PlatformRegistrationController from "../controllers/PlatformRegistrationController";
+import PlatformOperationRequestController from "../controllers/PlatformOperationRequestController";
+import { validateRequest } from "../../../middlewares/validation.middleware";
+import { validateObjectId } from "../../../middlewares/object-id.middleware";
+import RequirePlatformAdminMiddleware from "../../../middlewares/require-platform-admin.middleware";
+import { createAuthRateLimit } from "../../../middlewares/auth-rate-limit.middleware";
+import { PlatformPermission } from "../../../constants/platform";
+import {
+  decideOperationRequestValidator,
+  listOperationRequestsValidator,
+} from "../validators/operation-request-decision.validator";
+
+const router = Router();
+
+const platformLoginRateLimit = createAuthRateLimit({
+  routeKey: "POST /platform/auth/login",
+  limit: 20,
+});
+const platformActivateRateLimit = createAuthRateLimit({
+  routeKey: "POST /platform/activate",
+  limit: 20,
+});
+const platformRefreshRateLimit = createAuthRateLimit({
+  routeKey: "POST /platform/auth/refresh",
+  limit: 30,
+});
+
+router.post(
+  "/activate",
+  platformActivateRateLimit,
+  body("token").isString().notEmpty(),
+  validateRequest,
+  PlatformAuthController.beginActivation,
+);
+
+router.post(
+  "/activate/confirm",
+  platformActivateRateLimit,
+  body("token").isString().notEmpty(),
+  body("totpCode").isString().isLength({ min: 6, max: 6 }),
+  validateRequest,
+  PlatformAuthController.confirmActivation,
+);
+
+router.post(
+  "/auth/login",
+  platformLoginRateLimit,
+  body("email").isEmail(),
+  body("password").isString().notEmpty(),
+  body("totpCode").isString().isLength({ min: 6, max: 6 }),
+  validateRequest,
+  PlatformAuthController.login,
+);
+
+router.post(
+  "/auth/refresh",
+  platformRefreshRateLimit,
+  PlatformAuthController.refresh,
+);
+
+router.post(
+  "/auth/logout",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  PlatformAuthController.logout,
+);
+
+router.get(
+  "/auth/me",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  PlatformAuthController.me,
+);
+
+router.get(
+  "/settings",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_SETTINGS,
+  ),
+  PlatformAuthController.settings,
+);
+
+router.patch(
+  "/settings",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_SETTINGS,
+  ),
+  body("requireCompanyApproval").isBoolean(),
+  validateRequest,
+  PlatformRegistrationController.updateSettings,
+);
+
+router.get(
+  "/registrations",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_COMPANY_READ,
+  ),
+  PlatformRegistrationController.list,
+);
+
+router.post(
+  "/registrations/:companyId/approve",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_REGISTRATION_REVIEW,
+  ),
+  validateObjectId("companyId"),
+  PlatformRegistrationController.approve,
+);
+
+router.post(
+  "/registrations/:companyId/reject",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_REGISTRATION_REVIEW,
+  ),
+  validateObjectId("companyId"),
+  PlatformRegistrationController.reject,
+);
+
+router.post(
+  "/registrations/:companyId/reconsider",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_REGISTRATION_REVIEW,
+  ),
+  validateObjectId("companyId"),
+  PlatformRegistrationController.reconsider,
+);
+
+router.get(
+  "/operation-requests",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_OPERATION_REQUEST_REVIEW,
+  ),
+  listOperationRequestsValidator,
+  validateRequest,
+  PlatformOperationRequestController.list,
+);
+
+router.post(
+  "/operation-requests/:requestId/approve",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_OPERATION_REQUEST_REVIEW,
+  ),
+  validateObjectId("requestId"),
+  decideOperationRequestValidator,
+  validateRequest,
+  PlatformOperationRequestController.approve,
+);
+
+router.post(
+  "/operation-requests/:requestId/reject",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_OPERATION_REQUEST_REVIEW,
+  ),
+  validateObjectId("requestId"),
+  decideOperationRequestValidator,
+  validateRequest,
+  PlatformOperationRequestController.reject,
+);
+
+router.post(
+  "/registrations/:companyId/extend-trial",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_TRIAL_EXTEND,
+  ),
+  validateObjectId("companyId"),
+  body("days").isInt({ min: 1, max: 15 }),
+  body("reason").isString().trim().notEmpty(),
+  validateRequest,
+  PlatformRegistrationController.extendTrial,
+);
+
+export default router;

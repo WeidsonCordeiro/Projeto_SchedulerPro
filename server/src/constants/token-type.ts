@@ -14,4 +14,6 @@ export enum TokenType {
   REFRESH = "refresh",
   RESET_PASSWORD = "reset-password",
   EMAIL_VERIFICATION = "email-verification",
+  PLATFORM_ACCESS = "platform-access",
+  PLATFORM_REFRESH = "platform-refresh",
 }

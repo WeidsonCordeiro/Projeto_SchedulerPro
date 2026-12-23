@@ -56,6 +56,10 @@ class AuthMiddleware {
       throw new AppError(HttpMessages.INVALID_TOKEN, HttpStatus.UNAUTHORIZED);
     }
 
+    if (!payload.companyId) {
+      throw new AppError(HttpMessages.INVALID_TOKEN, HttpStatus.UNAUTHORIZED);
+    }
+
     if (!payload.sessionId) {
       throw new AppError(
         HttpMessages.INVALID_SESSION,

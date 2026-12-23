@@ -30,6 +30,17 @@ vi.mock(
   }),
 );
 
+vi.mock("../../../src/modules/platform/services/SubscriptionService", () => ({
+  default: { findCurrentByCompanyId: vi.fn().mockResolvedValue(null) },
+}));
+
+vi.mock(
+  "../../../src/modules/platform/services/IndependentOperationalBlockService",
+  () => ({
+    default: { hasIndependentBlock: vi.fn().mockResolvedValue(false) },
+  }),
+);
+
 import CompanyService from "../../../src/modules/companies/services/CompanyService";
 
 const companyId = "507f1f77bcf86cd799439011";
@@ -59,31 +70,47 @@ beforeEach(() => {
 });
 
 describe("CompanyService — lifecycle empresa", () => {
-  it("desactiva empresa e suspende staff numa transacção", async () => {
-    const result = await CompanyService.deactivate(companyId, companyId);
-    expect(result.isActive).toBe(false);
-    expect(lifecycleTx.withCompanyLifecycleTransaction).toHaveBeenCalledTimes(1);
-    expect(userRepository.suspendActiveNonOwnerStaffForCompanyDeactivation).toHaveBeenCalled();
-  });
-
-  it("desactivação idempotente reconcilia staff se empresa já inactiva", async () => {
-    companyRepository.findById.mockResolvedValue(inactiveCompany);
-    await CompanyService.deactivate(companyId, companyId);
-    expect(lifecycleTx.withCompanyLifecycleTransaction).toHaveBeenCalledTimes(1);
+  it("recusa a desactivação directa pelo tenant", async () => {
+    await expect(
+      CompanyService.deactivate(companyId, companyId),
+    ).rejects.toMatchObject({ statusCode: 403 });
     expect(companyRepository.deactivate).not.toHaveBeenCalled();
+  });
+
+  it("aplica a desactivação operacional e suspende staff", async () => {
+    const result = await CompanyService.applyOperationalDeactivation(
+      companyId,
+      {} as never,
+    );
+    expect(result.isActive).toBe(false);
     expect(userRepository.suspendActiveNonOwnerStaffForCompanyDeactivation).toHaveBeenCalled();
   });
 
-  it("reactiva empresa e restaura suspensos", async () => {
+  it("recusa a reactivação directa pelo tenant", async () => {
     companyRepository.findById.mockResolvedValue(inactiveCompany);
-    await CompanyService.activate(companyId, companyId);
+    await expect(
+      CompanyService.activate(companyId, companyId),
+    ).rejects.toMatchObject({ statusCode: 403 });
+    expect(companyRepository.activate).not.toHaveBeenCalled();
+  });
+
+  it("aplica a reactivação operacional e restaura suspensos", async () => {
+    companyRepository.findById.mockResolvedValue(inactiveCompany);
+    await CompanyService.applyOperationalReactivation(companyId, {} as never);
     expect(userRepository.restoreUsersSuspendedByCompanyDeactivation).toHaveBeenCalled();
   });
 
-  it("reactivação idempotente executa restore mesmo se empresa já activa", async () => {
-    companyRepository.findById.mockResolvedValue(activeCompany);
-    await CompanyService.activate(companyId, companyId);
-    expect(companyRepository.activate).not.toHaveBeenCalled();
-    expect(userRepository.restoreUsersSuspendedByCompanyDeactivation).toHaveBeenCalled();
+  it("não restaura funcionários quando o gancho simulado de bloqueio independente está activo", async () => {
+    const IndependentOperationalBlockService = (
+      await import("../../../src/modules/platform/services/IndependentOperationalBlockService")
+    ).default;
+    vi.mocked(IndependentOperationalBlockService.hasIndependentBlock).mockResolvedValueOnce(
+      true,
+    );
+    companyRepository.findById.mockResolvedValue(inactiveCompany);
+    await CompanyService.applyOperationalReactivation(companyId, {} as never);
+    expect(
+      userRepository.restoreUsersSuspendedByCompanyDeactivation,
+    ).not.toHaveBeenCalled();
   });
 });

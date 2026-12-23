@@ -9,8 +9,22 @@ export interface RegisterPayload {
   confirmPassword: string;
   company: {
     name: string;
-    timezone?: string;
+    timezone: string;
+    country: "PT" | "BR";
   };
+}
+
+export interface RegisterResult {
+  email: string;
+}
+
+export interface VerifyEmailResult {
+  emailVerified: boolean;
+  approvalStatus: string | null;
+  trialStarted: boolean;
+  trialStartedAt: string | null;
+  trialEndsAt: string | null;
+  companyActive: boolean;
 }
 
 export interface LoginPayload {
@@ -35,7 +49,7 @@ export interface ChangePasswordPayload {
 
 export const authApi = {
   async register(payload: RegisterPayload) {
-    const { data } = await apiClient.post<ApiResponse<AuthSession>>(
+    const { data } = await apiClient.post<ApiResponse<RegisterResult>>(
       "/auth/register",
       payload,
     );
@@ -92,9 +106,20 @@ export const authApi = {
   },
 
   async verifyEmail(token: string) {
-    const { data } = await apiClient.get<ApiResponse<null>>("/auth/verify-email", {
-      params: { token },
-    });
+    const { data } = await apiClient.get<ApiResponse<VerifyEmailResult>>(
+      "/auth/verify-email",
+      {
+        params: { token },
+      },
+    );
+    return data;
+  },
+
+  async resendVerification(email: string) {
+    const { data } = await apiClient.post<ApiResponse<null>>(
+      "/auth/resend-verification",
+      { email },
+    );
     return data;
   },
 };

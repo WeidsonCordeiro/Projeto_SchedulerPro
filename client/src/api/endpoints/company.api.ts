@@ -1,6 +1,10 @@
 import { apiClient } from "../apiClient";
 import type { ApiResponse } from "../../types/api";
-import type { Company, UpdateCompanyPayload } from "../../types/company";
+import type {
+  Company,
+  OperationRequest,
+  UpdateCompanyPayload,
+} from "../../types/company";
 
 export const companyApi = {
   /**
@@ -53,18 +57,20 @@ export const companyApi = {
     return data;
   },
 
-  /** PATCH /companies/:id/activate. Apenas OWNER (COMPANY_ACTIVATE). */
-  async activateCompany(id: string) {
-    const { data } = await apiClient.patch<ApiResponse<Company>>(
-      `/companies/${id}/activate`,
+  async listOperationRequests(id: string) {
+    const { data } = await apiClient.get<ApiResponse<OperationRequest[]>>(
+      `/companies/${id}/operation-requests`,
     );
     return data;
   },
 
-  /** PATCH /companies/:id/deactivate. Apenas OWNER (COMPANY_DEACTIVATE). */
-  async deactivateCompany(id: string) {
-    const { data } = await apiClient.patch<ApiResponse<Company>>(
-      `/companies/${id}/deactivate`,
+  async createOperationRequest(
+    id: string,
+    payload: { type: "deactivate" | "reactivate"; reason?: string },
+  ) {
+    const { data } = await apiClient.post<ApiResponse<OperationRequest>>(
+      `/companies/${id}/operation-requests`,
+      payload,
     );
     return data;
   },

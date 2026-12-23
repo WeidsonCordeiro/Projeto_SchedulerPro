@@ -24,6 +24,12 @@ export interface Company {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  approvalStatus?: string | null;
+  /**
+   * Falso enquanto a primeira activação comercial ainda não ocorreu.
+   * Empresas antigas sem dados comerciais mantêm o lifecycle operacional.
+   */
+  operationalReactivationAllowed?: boolean;
 }
 
 /**
@@ -36,4 +42,18 @@ export interface Company {
 export interface UpdateCompanyPayload {
   name?: string;
   timezone?: string;
+}
+
+export interface OperationRequest {
+  id: string;
+  companyId: string;
+  type: "deactivate" | "reactivate";
+  status: "pending" | "approved" | "rejected";
+  requestedBy: string;
+  reason: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

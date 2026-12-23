@@ -66,7 +66,6 @@ import { welcomeTemplate } from "../../../providers/mail/templates/welcome.templ
 import { env } from "../../../config/env";
 import mongoose, { ClientSession, Types } from "mongoose";
 import {
-  DEFAULT_TIMEZONE,
   isValidIanaTimezone,
   resolveCompanyTimezone,
 } from "../../../utils/timezone";
@@ -78,6 +77,25 @@ import {
   LOGIN_LOCKOUT_MS,
   MAX_FAILED_LOGIN_ATTEMPTS,
 } from "../../../constants/login-lockout";
+import { CompanyApprovalStatus } from "../../../constants/platform";
+import PlatformSettingsService from "../../platform/services/PlatformSettingsService";
+import PlatformNotificationService from "../../platform/services/PlatformNotificationService";
+import TrialStartService, {
+  TrialStartResult,
+} from "../../platform/services/TrialStartService";
+
+export interface RegisterResult {
+  email: string;
+}
+
+export interface VerifyEmailResult {
+  emailVerified: boolean;
+  approvalStatus: string | null;
+  trialStarted: boolean;
+  trialStartedAt: string | null;
+  trialEndsAt: string | null;
+  companyActive: boolean;
+}
 
 class AuthService {
   private readonly userRepository = UserRepository;
@@ -92,9 +110,15 @@ class AuthService {
   // Métodos Públicos
   // ==========================================================
 
-  public async register(dto: RegisterDto): Promise<LoginResult> {
-    if (dto.company.timezone && !isValidIanaTimezone(dto.company.timezone)) {
+  public async register(dto: RegisterDto): Promise<RegisterResult> {
+    if (!dto.company.timezone) {
+      throw new AppError(HttpMessages.TIMEZONE_REQUIRED, HttpStatus.BAD_REQUEST);
+    }
+    if (!isValidIanaTimezone(dto.company.timezone)) {
       throw new AppError(HttpMessages.TIMEZONE_INVALID, HttpStatus.BAD_REQUEST);
+    }
+    if (dto.company.country !== "PT" && dto.company.country !== "BR") {
+      throw new AppError(HttpMessages.COUNTRY_INVALID, HttpStatus.BAD_REQUEST);
     }
     Logger.auth("Tentativa de registro.", {
       name: dto.name,
@@ -121,9 +145,10 @@ class AuthService {
       await session.commitTransaction();
       transactionCommitted = true;
 
-      await this.sendWelcomeEmail(user, company, dto.password);
+      await this.sendWelcomeEmail(user, company);
+      await this.notifyRegistration(company._id.toString(), company.approvalStatus);
 
-      return await this.authenticateWithSession(user);
+      return { email: user.email };
     } catch (error) {
       Logger.error("Erro ao registar usuário.", {
         name: dto.name,
@@ -132,6 +157,10 @@ class AuthService {
       });
       if (!transactionCommitted) {
         await session.abortTransaction();
+      }
+      const duplicate = this.resolveDuplicateKeyError(error);
+      if (duplicate) {
+        throw duplicate;
       }
       throw error;
     } finally {
@@ -476,6 +505,47 @@ class AuthService {
     }
   }
 
+  private resolveDuplicateKeyError(error: unknown): AppError | null {
+    if (
+      typeof error !== "object" ||
+      error === null ||
+      !("code" in error) ||
+      (error as { code?: number }).code !== 11000
+    ) {
+      return null;
+    }
+
+    const duplicate = error as {
+      keyPattern?: Record<string, unknown>;
+      keyValue?: Record<string, unknown>;
+      message?: string;
+    };
+    const fields = [
+      ...Object.keys(duplicate.keyPattern ?? {}),
+      ...Object.keys(duplicate.keyValue ?? {}),
+    ];
+    const message = duplicate.message ?? "";
+
+    if (fields.includes("email") || /index:\s+email_/i.test(message)) {
+      return new AppError(
+        HttpMessages.EMAIL_ALREADY_EXISTS,
+        HttpStatus.CONFLICT,
+      );
+    }
+
+    if (fields.includes("name") || /index:\s+name_/i.test(message)) {
+      return new AppError(
+        HttpMessages.COMPANY_ALREADY_EXISTS,
+        HttpStatus.CONFLICT,
+      );
+    }
+
+    return new AppError(
+      HttpMessages.COMPANY_ALREADY_EXISTS,
+      HttpStatus.CONFLICT,
+    );
+  }
+
   // ==========================================================
   // Criação
   // ==========================================================
@@ -484,13 +554,45 @@ class AuthService {
     dto: RegisterDto,
     session: ClientSession,
   ): Promise<CompanyDocument> {
+    const settings = await PlatformSettingsService.getOrCreate();
+    const approvalRequired = settings.requireCompanyApproval;
+
     return this.companyRepository.create(
       {
         name: dto.company.name,
-        timezone: dto.company.timezone ?? DEFAULT_TIMEZONE,
+        timezone: dto.company.timezone,
+        country: dto.company.country,
+        isActive: false,
+        approvalRequired,
+        approvalStatus: approvalRequired
+          ? CompanyApprovalStatus.PENDING
+          : CompanyApprovalStatus.NOT_REQUIRED,
       },
       session,
     );
+  }
+
+  private async notifyRegistration(
+    companyId: string,
+    approvalStatus?: string | null,
+  ): Promise<void> {
+    try {
+      await PlatformNotificationService.notifyActiveAdministrators(
+        "REGISTRATION_CREATED",
+        companyId,
+      );
+      if (approvalStatus === CompanyApprovalStatus.NOT_REQUIRED) {
+        await PlatformNotificationService.notifyActiveAdministrators(
+          "REGISTRATION_NOT_REQUIRED",
+          companyId,
+        );
+      }
+    } catch (error) {
+      Logger.error("Falha ao registar notificação de novo registo.", {
+        error: error instanceof Error ? error.message : String(error),
+        companyId,
+      });
+    }
   }
 
   private async createOwner(
@@ -624,7 +726,6 @@ class AuthService {
   private async sendWelcomeEmail(
     user: UserDocument,
     company: CompanyDocument,
-    plainPassword?: string,
   ): Promise<void> {
     try {
       const loginUrl = `${env.frontend.FRONTEND_URL}/login`;
@@ -643,7 +744,6 @@ class AuthService {
         companyName: company.name,
         loginUrl,
         verificationUrl,
-        ...(plainPassword ? { temporaryPassword: plainPassword } : {}),
       });
 
       await this.resendProvider.send({
@@ -667,7 +767,7 @@ class AuthService {
    * Verifica o e-mail de um utilizador.
    * ==========================================================
    */
-  public async verifyEmail(token: string): Promise<void> {
+  public async verifyEmail(token: string): Promise<VerifyEmailResult> {
     const payload = this.jwtProvider.verifyEmailVerificationToken(token);
 
     if (payload.type !== TokenType.EMAIL_VERIFICATION) {
@@ -680,11 +780,50 @@ class AuthService {
       throw new AppError(HttpMessages.USER_NOT_FOUND, HttpStatus.NOT_FOUND);
     }
 
-    if (user.emailVerified) {
+    if (
+      !payload.companyId ||
+      payload.companyId !== user.companyId.toString()
+    ) {
+      throw new AppError(HttpMessages.INVALID_TOKEN, HttpStatus.UNAUTHORIZED);
+    }
+
+    if (!user.emailVerified) {
+      await this.userRepository.verifyEmail(payload.userId);
+    }
+
+    const trial = await TrialStartService.evaluateAndStart(
+      user.companyId.toString(),
+    );
+
+    return this.toVerifyEmailResult(trial);
+  }
+
+  public async resendVerification(email: string): Promise<void> {
+    const user = await this.userRepository.findByEmail(email);
+
+    if (!user || user.emailVerified) {
       return;
     }
 
-    await this.userRepository.verifyEmail(payload.userId);
+    const company = await this.companyRepository.findById(user.companyId);
+    if (!company) {
+      return;
+    }
+
+    await this.sendWelcomeEmail(user, company);
+  }
+
+  private toVerifyEmailResult(trial: TrialStartResult): VerifyEmailResult {
+    return {
+      emailVerified: true,
+      approvalStatus: trial.approvalStatus,
+      trialStarted: Boolean(trial.trialStartedAt),
+      trialStartedAt: trial.trialStartedAt
+        ? trial.trialStartedAt.toISOString()
+        : null,
+      trialEndsAt: trial.trialEndsAt ? trial.trialEndsAt.toISOString() : null,
+      companyActive: trial.companyActive,
+    };
   }
 }
 

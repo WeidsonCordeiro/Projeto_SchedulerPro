@@ -41,6 +41,10 @@ vi.mock(
   }),
 );
 
+vi.mock("../../../src/modules/platform/services/SubscriptionService", () => ({
+  default: { findCurrentByCompanyId: vi.fn().mockResolvedValue(null) },
+}));
+
 import CompanyService from "../../../src/modules/companies/services/CompanyService";
 import { AppError } from "../../../src/errors/AppError";
 
@@ -111,11 +115,12 @@ describe("CompanyService - isolamento multiempresa", () => {
     expect(companyRepository.softDelete).not.toHaveBeenCalled();
   });
 
-  it("permite ativar a própria empresa", async () => {
+  it("recusa a activação directa da própria empresa", async () => {
     companyRepository.findById.mockResolvedValue({ ...companyDocument, isActive: false });
-    await expect(CompanyService.activate(companyA, companyA)).resolves.toBeTruthy();
-    expect(lifecycleTx.withCompanyLifecycleTransaction).toHaveBeenCalled();
-    expect(companyRepository.activate).toHaveBeenCalledWith(companyA, expect.anything());
+    await expect(CompanyService.activate(companyA, companyA)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    expect(companyRepository.activate).not.toHaveBeenCalled();
   });
 
   it("não permite ativar empresa de outro tenant", async () => {
@@ -124,10 +129,11 @@ describe("CompanyService - isolamento multiempresa", () => {
     expect(companyRepository.activate).not.toHaveBeenCalled();
   });
 
-  it("permite desativar a própria empresa", async () => {
-    await expect(CompanyService.deactivate(companyA, companyA)).resolves.toBeTruthy();
-    expect(lifecycleTx.withCompanyLifecycleTransaction).toHaveBeenCalled();
-    expect(companyRepository.deactivate).toHaveBeenCalledWith(companyA, expect.anything());
+  it("recusa a desactivação directa da própria empresa", async () => {
+    await expect(CompanyService.deactivate(companyA, companyA)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    expect(companyRepository.deactivate).not.toHaveBeenCalled();
   });
 
   it("não permite desativar empresa de outro tenant", async () => {

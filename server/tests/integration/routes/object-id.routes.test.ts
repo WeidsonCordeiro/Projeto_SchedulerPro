@@ -36,6 +36,11 @@ vi.mock("../../../src/middlewares/require-operational-company.middleware", () =>
       _res: express.Response,
       next: express.NextFunction,
     ) => next(),
+    requireOperationalCompanyOrOwner: (
+      _req: express.Request,
+      _res: express.Response,
+      next: express.NextFunction,
+    ) => next(),
   },
 }));
 

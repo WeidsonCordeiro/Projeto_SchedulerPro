@@ -31,9 +31,11 @@ import {
   authLoginRateLimit,
   authRefreshRateLimit,
   authRegisterRateLimit,
+  authResendVerificationRateLimit,
   authResetPasswordRateLimit,
   authVerifyEmailRateLimit,
 } from "../../../middlewares/auth-rate-limit.middleware";
+import { resendVerificationValidator } from "../validators/resend-verification.validator";
 
 const router = Router();
 
@@ -59,6 +61,13 @@ router.get(
   verifyEmailValidator,
   validateRequest,
   AuthController.verifyEmail,
+);
+router.post(
+  "/resend-verification",
+  authResendVerificationRateLimit,
+  resendVerificationValidator,
+  validateRequest,
+  AuthController.resendVerification,
 );
 router.post("/logout", AuthMiddleware.authenticate, AuthController.logout);
 router.post(

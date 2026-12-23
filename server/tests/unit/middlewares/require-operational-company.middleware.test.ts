@@ -57,4 +57,37 @@ describe("RequireOperationalCompanyMiddleware", () => {
     });
     expect(next).not.toHaveBeenCalled();
   });
+
+  it("permite ao OWNER consultar com a empresa desactivada na excepção de notificações", async () => {
+    companyRepository.findById.mockResolvedValue({ isActive: false });
+    const next = vi.fn();
+    const req = {
+      user: { companyId: "507f1f77bcf86cd799439011", role: "OWNER" },
+    } as never;
+    await RequireOperationalCompanyMiddleware.requireOperationalCompanyOrOwner(
+      req,
+      {} as never,
+      next,
+    );
+    expect(next).toHaveBeenCalledOnce();
+  });
+
+  it("bloqueia ADMIN na excepção de notificações quando a empresa está desactivada", async () => {
+    companyRepository.findById.mockResolvedValue({ isActive: false });
+    const next = vi.fn();
+    const req = {
+      user: { companyId: "507f1f77bcf86cd799439011", role: "ADMIN" },
+    } as never;
+    await expect(
+      RequireOperationalCompanyMiddleware.requireOperationalCompanyOrOwner(
+        req,
+        {} as never,
+        next,
+      ),
+    ).rejects.toMatchObject({
+      message: HttpMessages.COMPANY_INACTIVE_OPERATION,
+      statusCode: 403,
+    });
+    expect(next).not.toHaveBeenCalled();
+  });
 });

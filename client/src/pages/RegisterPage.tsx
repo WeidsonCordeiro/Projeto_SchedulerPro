@@ -3,10 +3,9 @@ import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Settings } from "luxon";
 import { useAppDispatch, useAppSelector } from "../store";
-import { setCredentials, setLoading } from "../store/slices/authSlice";
+import { setLoading } from "../store/slices/authSlice";
 import authApi from "../api/endpoints/auth.api";
 import { getApiError, getFriendlyErrorMessage } from "../api/errors";
-import { loadSessionCompany, reconcileCompanySliceWithSession } from "../app/loadSessionCompany";
 import { isValidIanaTimezone } from "../config/timezones";
 import TimezonePicker from "../components/common/TimezonePicker";
 
@@ -17,6 +16,7 @@ interface FieldErrors {
   confirmPassword?: string;
   companyName?: string;
   companyTimezone?: string;
+  companyCountry?: string;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,7 +39,8 @@ function validate(
   password: string,
   confirmPassword: string,
   companyName: string,
-  companyTimezone: string
+  companyTimezone: string,
+  companyCountry: string,
 ): FieldErrors {
   const errors: FieldErrors = {};
 
@@ -77,6 +78,10 @@ function validate(
     errors.companyTimezone = "Selecione um fuso horário válido.";
   }
 
+  if (companyCountry !== "PT" && companyCountry !== "BR") {
+    errors.companyCountry = "Selecione Portugal ou Brasil.";
+  }
+
   return errors;
 }
 
@@ -91,6 +96,7 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [companyTimezone, setCompanyTimezone] = useState(getDefaultTimezone());
+  const [companyCountry, setCompanyCountry] = useState<"PT" | "BR" | "">("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -104,7 +110,8 @@ export default function RegisterPage() {
       password,
       confirmPassword,
       companyName,
-      companyTimezone
+      companyTimezone,
+      companyCountry,
     );
     setFieldErrors(errors);
 
@@ -114,7 +121,7 @@ export default function RegisterPage() {
 
     dispatch(setLoading(true));
     try {
-      const response = await authApi.register({
+      await authApi.register({
         name: name.trim(),
         email: email.trim(),
         password,
@@ -122,16 +129,14 @@ export default function RegisterPage() {
         company: {
           name: companyName.trim(),
           timezone: companyTimezone,
+          country: companyCountry as "PT" | "BR",
         },
       });
-      const session = response.data;
-      if (!session) {
-        throw new Error("Resposta inválida do servidor.");
-      }
-      dispatch(setCredentials(session));
-      reconcileCompanySliceWithSession(dispatch, session);
-      await loadSessionCompany(dispatch, session);
-      navigate("/", { replace: true });
+      dispatch(setLoading(false));
+      navigate("/register/pending", {
+        replace: true,
+        state: { email: email.trim() },
+      });
     } catch (error) {
       const failure = getApiError(error);
       setErrorMessage(getFriendlyErrorMessage(failure));
@@ -242,6 +247,29 @@ export default function RegisterPage() {
             />
             {fieldErrors.companyName && (
               <div className="invalid-feedback">{fieldErrors.companyName}</div>
+            )}
+          </div>
+
+          <div className="mb-3">
+            <label htmlFor="register-company-country" className="form-label">
+              País
+            </label>
+            <select
+              id="register-company-country"
+              className={`form-select ${
+                fieldErrors.companyCountry ? "is-invalid" : ""
+              }`}
+              value={companyCountry}
+              onChange={(event) =>
+                setCompanyCountry(event.target.value as "PT" | "BR" | "")
+              }
+            >
+              <option value="">Selecione o país</option>
+              <option value="PT">Portugal</option>
+              <option value="BR">Brasil</option>
+            </select>
+            {fieldErrors.companyCountry && (
+              <div className="invalid-feedback">{fieldErrors.companyCountry}</div>
             )}
           </div>
 

@@ -18,6 +18,9 @@ import {
   isValidIanaTimezone,
 } from "../../../utils/timezone";
 import { StoredImage } from "../../../providers/images/types";
+import {
+  CompanyApprovalStatus,
+} from "../../../constants/platform";
 
 /**
  * ==========================================================
@@ -33,6 +36,9 @@ export interface ICompany {
   deletedAt?: Date | null;
   bookingSerializationVersion: number;
   logo?: StoredImage | null;
+  country?: "BR" | "PT" | null;
+  approvalRequired?: boolean | null;
+  approvalStatus?: CompanyApprovalStatus | null;
 }
 
 /**
@@ -111,6 +117,23 @@ const CompanySchema = new Schema<ICompany>(
       type: Number,
       default: 0,
       select: false,
+    },
+
+    country: {
+      type: String,
+      enum: ["BR", "PT"],
+      default: null,
+    },
+
+    approvalRequired: {
+      type: Boolean,
+      default: null,
+    },
+
+    approvalStatus: {
+      type: String,
+      enum: Object.values(CompanyApprovalStatus),
+      default: null,
     },
   },
   {

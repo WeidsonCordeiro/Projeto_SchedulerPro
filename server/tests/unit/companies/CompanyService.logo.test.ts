@@ -49,6 +49,9 @@ vi.mock("../../../src/modules/companies/mappers/CompanyMapper", () => ({
   default: companyMapper,
 }));
 vi.mock("../../../src/providers/logger", () => ({ default: loggerMock }));
+vi.mock("../../../src/modules/platform/services/SubscriptionService", () => ({
+  default: { findCurrentByCompanyId: vi.fn().mockResolvedValue(null) },
+}));
 
 import CompanyService from "../../../src/modules/companies/services/CompanyService";
 import { HttpStatus } from "../../../src/constants/http-status";
