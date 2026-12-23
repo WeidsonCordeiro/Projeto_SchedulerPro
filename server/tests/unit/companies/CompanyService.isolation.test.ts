@@ -41,6 +41,10 @@ vi.mock(
   }),
 );
 
+vi.mock("../../../src/modules/platform/services/SubscriptionService", () => ({
+  default: { findCurrentByCompanyId: vi.fn().mockResolvedValue(null) },
+}));
+
 import CompanyService from "../../../src/modules/companies/services/CompanyService";
 import { AppError } from "../../../src/errors/AppError";
 

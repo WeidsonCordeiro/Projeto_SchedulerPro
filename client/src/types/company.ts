@@ -24,6 +24,12 @@ export interface Company {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  approvalStatus?: string | null;
+  /**
+   * Falso enquanto a primeira activação comercial ainda não ocorreu.
+   * Empresas antigas sem dados comerciais mantêm o lifecycle operacional.
+   */
+  operationalReactivationAllowed?: boolean;
 }
 
 /**

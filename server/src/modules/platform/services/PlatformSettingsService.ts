@@ -22,6 +22,23 @@ class PlatformSettingsService {
       return created;
     }
   }
+
+  public async updateRequireCompanyApproval(
+    requireCompanyApproval: boolean,
+  ): Promise<PlatformSettingsDocument> {
+    await this.getOrCreate();
+    const updated = await PlatformSettings.findOneAndUpdate(
+      { key: "global" },
+      { requireCompanyApproval },
+      { returnDocument: "after" },
+    );
+
+    if (!updated) {
+      throw new Error("Não foi possível actualizar PlatformSettings.");
+    }
+
+    return updated;
+  }
 }
 
 export default new PlatformSettingsService();

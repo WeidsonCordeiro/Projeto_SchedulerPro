@@ -50,6 +50,7 @@ const PUBLIC_AUTH_PATHS: readonly string[] = [
   "/platform/activate",
   "/platform/activate/confirm",
   "/auth/verify-email",
+  "/auth/resend-verification",
   "/auth/refresh",
   "/auth/logout",
 ];

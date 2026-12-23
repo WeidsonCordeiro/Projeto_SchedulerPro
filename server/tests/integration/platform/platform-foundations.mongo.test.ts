@@ -215,6 +215,10 @@ describe("fundações da plataforma", () => {
       .get("/api/platform/activate")
       .query({ token: initialAdmin.activationToken });
     expect(queryRequest.status).not.toBe(200);
+    expect(JSON.stringify(queryRequest.body)).not.toContain(
+      initialAdmin.activationToken,
+    );
+    expect(JSON.stringify(queryRequest.body)).not.toContain("token=");
   });
 
   it("recusa login completo antes do MFA e o token de activação nas APIs administrativas", async () => {

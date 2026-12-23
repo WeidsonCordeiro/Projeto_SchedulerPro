@@ -30,6 +30,10 @@ vi.mock(
   }),
 );
 
+vi.mock("../../../src/modules/platform/services/SubscriptionService", () => ({
+  default: { findCurrentByCompanyId: vi.fn().mockResolvedValue(null) },
+}));
+
 import CompanyService from "../../../src/modules/companies/services/CompanyService";
 
 const companyId = "507f1f77bcf86cd799439011";

@@ -660,6 +660,32 @@ describe("CompanyPage", () => {
       ).toBeInTheDocument();
     });
 
+    it("hides manual reactivation while the first commercial activation is pending", async () => {
+      vi.mocked(companyApi.getCompany).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [
+          {
+            ...loadedCompany,
+            isActive: false,
+            operationalReactivationAllowed: false,
+            approvalStatus: "pending",
+          },
+        ],
+      });
+
+      renderPage("OWNER");
+
+      expect(
+        await screen.findByRole("heading", {
+          name: /aguardar a primeira activação/i,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /reativar empresa/i }),
+      ).not.toBeInTheDocument();
+    });
+
     it("ADMIN stays read-only without page-level inactive notice or reactivation", async () => {
       vi.mocked(companyApi.getCompany).mockResolvedValue({
         success: true,

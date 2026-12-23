@@ -35,14 +35,12 @@ class AuthController {
   public async register(req: Request, res: Response): Promise<Response> {
     const result = await AuthService.register(req.body);
 
-    CookieProvider.setAccessToken(res, result.tokens.accessToken);
-
-    CookieProvider.setRefreshToken(res, result.tokens.refreshToken);
-
-    return ResponseHandler.success(res, {
-      ...result.user,
-      mustChangePassword: result.mustChangePassword,
-    }, HttpMessages.CREATED, HttpStatus.CREATED);
+    return ResponseHandler.success(
+      res,
+      result,
+      HttpMessages.REGISTER_PENDING_EMAIL,
+      HttpStatus.CREATED,
+    );
   }
 
   /**
@@ -152,9 +150,18 @@ class AuthController {
    * ======================================================
    */
   public async verifyEmail(req: Request, res: Response): Promise<Response> {
-    await AuthService.verifyEmail(req.query.token as string);
+    const result = await AuthService.verifyEmail(req.query.token as string);
 
-    return ResponseHandler.success(res, null, "E-mail verificado com sucesso.");
+    return ResponseHandler.success(res, result, "E-mail verificado com sucesso.");
+  }
+
+  public async resendVerification(
+    req: Request,
+    res: Response,
+  ): Promise<Response> {
+    await AuthService.resendVerification(req.body.email);
+
+    return ResponseHandler.success(res, null, HttpMessages.RESEND_VERIFICATION);
   }
 }
 

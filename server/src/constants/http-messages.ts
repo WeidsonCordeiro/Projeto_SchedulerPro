@@ -19,6 +19,7 @@ export const HttpMessages = {
   INVALID_CREDENTIALS: "Email ou senha inválidos.",
   PASSWORD_CHANGE_REQUIRED: "É necessário alterar a senha antes de prosseguir.",
   TIMEZONE_INVALID: "Timezone IANA inválido.",
+  TIMEZONE_REQUIRED: "O timezone é obrigatório.",
 
   /*Usuario*/
   USER_DISABLED: "Usuário desativado.",
@@ -61,6 +62,15 @@ export const HttpMessages = {
     "A reemissão do token de activação foi recusada.",
   PLATFORM_ACTIVATION_REISSUE_EMAIL_FAILED:
     "O token de activação foi reemitido, mas o e-mail não foi enviado. Execute novamente npm run reissue:platform-activation.",
+  PLATFORM_REGISTRATION_NOT_FOUND: "Registo não encontrado.",
+  PLATFORM_REGISTRATION_DECISION_REFUSED:
+    "A decisão sobre o registo foi recusada.",
+  PLATFORM_TRIAL_EXTENSION_REFUSED: "A extensão do teste foi recusada.",
+  COUNTRY_INVALID: "O país deve ser PT ou BR.",
+  REGISTER_PENDING_EMAIL:
+    "Conta criada. Confirme o e-mail para continuar.",
+  RESEND_VERIFICATION:
+    "Se a conta existir e o e-mail ainda não estiver confirmado, será enviado um novo e-mail de confirmação.",
 
   INVALID_USER: "Usuário inválido.",
   PASSWORD_CHANGED: "Senha alterada com sucesso.",
@@ -87,6 +97,8 @@ export const HttpMessages = {
     "A empresa está desactivada. Esta operação não está disponível.",
   COMPANY_INACTIVE_ACCESS:
     "A empresa está desactivada. O acesso ao sistema não está disponível.",
+  COMPANY_FIRST_ACTIVATION_REQUIRED:
+    "A primeira activação ocorre automaticamente no início do período experimental.",
   COMPANY_LOGO_UPDATED: "Logo da empresa atualizada com sucesso.",
   COMPANY_LOGO_REMOVED: "Logo da empresa removida com sucesso.",
 

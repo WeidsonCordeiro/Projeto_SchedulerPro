@@ -1,4 +1,4 @@
-import { Types } from "mongoose";
+import { ClientSession, Types } from "mongoose";
 import { AppError } from "../../../errors/AppError";
 import { HttpStatus } from "../../../constants/http-status";
 import {
@@ -12,15 +12,22 @@ import Subscription, {
 class SubscriptionService {
   public async findCurrentByCompanyId(
     companyId: string,
+    session?: ClientSession,
   ): Promise<SubscriptionDocument | null> {
     if (!Types.ObjectId.isValid(companyId)) {
       return null;
     }
 
-    return Subscription.findOne({
+    const query = Subscription.findOne({
       companyId,
       status: { $in: CURRENT_SUBSCRIPTION_STATUSES },
     });
+
+    if (session) {
+      query.session(session);
+    }
+
+    return query;
   }
 
   public async createCurrent(input: {

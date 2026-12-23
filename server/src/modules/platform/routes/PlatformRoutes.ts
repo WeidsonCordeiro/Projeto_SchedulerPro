@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { body } from "express-validator";
 import PlatformAuthController from "../controllers/PlatformAuthController";
+import PlatformRegistrationController from "../controllers/PlatformRegistrationController";
 import { validateRequest } from "../../../middlewares/validation.middleware";
+import { validateObjectId } from "../../../middlewares/object-id.middleware";
 import RequirePlatformAdminMiddleware from "../../../middlewares/require-platform-admin.middleware";
 import { createAuthRateLimit } from "../../../middlewares/auth-rate-limit.middleware";
 import { PlatformPermission } from "../../../constants/platform";
@@ -73,6 +75,69 @@ router.get(
     PlatformPermission.PLATFORM_SETTINGS,
   ),
   PlatformAuthController.settings,
+);
+
+router.patch(
+  "/settings",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_SETTINGS,
+  ),
+  body("requireCompanyApproval").isBoolean(),
+  validateRequest,
+  PlatformRegistrationController.updateSettings,
+);
+
+router.get(
+  "/registrations",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_COMPANY_READ,
+  ),
+  PlatformRegistrationController.list,
+);
+
+router.post(
+  "/registrations/:companyId/approve",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_REGISTRATION_REVIEW,
+  ),
+  validateObjectId("companyId"),
+  PlatformRegistrationController.approve,
+);
+
+router.post(
+  "/registrations/:companyId/reject",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_REGISTRATION_REVIEW,
+  ),
+  validateObjectId("companyId"),
+  PlatformRegistrationController.reject,
+);
+
+router.post(
+  "/registrations/:companyId/reconsider",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_REGISTRATION_REVIEW,
+  ),
+  validateObjectId("companyId"),
+  PlatformRegistrationController.reconsider,
+);
+
+router.post(
+  "/registrations/:companyId/extend-trial",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_TRIAL_EXTEND,
+  ),
+  validateObjectId("companyId"),
+  body("days").isInt({ min: 1, max: 15 }),
+  body("reason").isString().trim().notEmpty(),
+  validateRequest,
+  PlatformRegistrationController.extendTrial,
 );
 
 export default router;

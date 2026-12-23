@@ -46,6 +46,25 @@ vi.mock("../../../src/providers/mail/templates/reset-password.template", () => (
 vi.mock("../../../src/providers/logger", () => ({ default: logger }));
 vi.mock("../../../src/config/env", () => ({ env: { frontend: { FRONTEND_URL: "http://localhost" } } }));
 vi.mock("mongoose", () => ({ default: { startSession: vi.fn().mockResolvedValue(session) } }));
+vi.mock("../../../src/modules/platform/services/PlatformSettingsService", () => ({
+  default: { getOrCreate: vi.fn().mockResolvedValue({ requireCompanyApproval: true }) },
+}));
+vi.mock("../../../src/modules/platform/services/PlatformNotificationService", () => ({
+  default: { notifyActiveAdministrators: vi.fn().mockResolvedValue(undefined) },
+}));
+vi.mock("../../../src/modules/platform/services/TrialStartService", () => ({
+  default: {
+    evaluateAndStart: vi.fn().mockResolvedValue({
+      started: false,
+      alreadyStarted: false,
+      trialStartedAt: null,
+      trialEndsAt: null,
+      timezone: "Europe/Lisbon",
+      approvalStatus: "pending",
+      companyActive: false,
+    }),
+  },
+}));
 
 import AuthService from "../../../src/modules/auth/services/AuthService";
 import { Role } from "../../../src/constants/roles";
@@ -65,7 +84,7 @@ const makeUser = (extra = {}) => ({
   isActive: true, emailVerified: true, mustChangePassword: false, failedLoginAttempts: 2,
   lockUntil: null, save: vi.fn().mockResolvedValue(undefined), ...extra,
 });
-const registerDto = { name: "Owner", email: "owner@example.com", password: "password123", confirmPassword: "password123", company: { name: "Empresa Nova" } };
+const registerDto = { name: "Owner", email: "owner@example.com", password: "password123", confirmPassword: "password123", company: { name: "Empresa Nova", timezone: "Europe/Lisbon", country: "PT" as const } };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -84,7 +103,7 @@ beforeEach(() => {
   jwtProvider.generateResetPasswordToken.mockReturnValue("reset-token");
   jwtProvider.verifyRefreshToken.mockReturnValue({ userId, companyId, role: Role.OWNER, type: TokenType.REFRESH, sessionId });
   jwtProvider.verifyResetPasswordToken.mockReturnValue({ userId });
-  jwtProvider.verifyEmailVerificationToken.mockReturnValue({ userId, type: TokenType.EMAIL_VERIFICATION });
+  jwtProvider.verifyEmailVerificationToken.mockReturnValue({ userId, companyId, type: TokenType.EMAIL_VERIFICATION });
   passwordResetRepository.findByToken.mockResolvedValue({ usedAt: null, expiresAt: new Date(Date.now() + 60_000) });
   resendProvider.send.mockResolvedValue(undefined);
   sessionService.start.mockResolvedValue({ _id: { toString: () => sessionId } });
@@ -94,13 +113,21 @@ beforeEach(() => {
 });
 
 describe("AuthService.register", () => {
-  it("cria company e owner na mesma sessão, usa timezone padrão e autentica", async () => {
+  it("cria company e owner na mesma sessão, usa o timezone enviado e não autentica", async () => {
     const result = await AuthService.register(registerDto);
-    expect(companyRepository.create).toHaveBeenCalledWith({ name: "Empresa Nova", timezone: "Europe/Lisbon" }, session);
+    expect(companyRepository.create).toHaveBeenCalledWith({
+      name: "Empresa Nova",
+      timezone: "Europe/Lisbon",
+      country: "PT",
+      isActive: false,
+      approvalRequired: true,
+      approvalStatus: "pending",
+    }, session);
     expect(userRepository.create).toHaveBeenCalledWith(expect.objectContaining({ role: Role.OWNER, mustChangePassword: false }), session);
     expect(session.commitTransaction).toHaveBeenCalledOnce();
     expect(resendProvider.send).toHaveBeenCalled();
-    expect(result.tokens).toEqual({ accessToken: "access-token", refreshToken: "refresh-token" });
+    expect(sessionService.start).not.toHaveBeenCalled();
+    expect(result).toEqual({ email: "owner@example.com" });
   });
 
   it("rejeita senha divergente, email/empresa duplicados e timezone inválido", async () => {
@@ -111,7 +138,21 @@ describe("AuthService.register", () => {
     userRepository.existsByEmail.mockResolvedValue(false);
     companyRepository.findByName.mockResolvedValue(company);
     await expect(AuthService.register(registerDto)).rejects.toMatchObject({ statusCode: HttpStatus.CONFLICT });
-    await expect(AuthService.register({ ...registerDto, company: { name: "Nova", timezone: "Invalid/Zone" } })).rejects.toMatchObject({ statusCode: HttpStatus.BAD_REQUEST });
+    await expect(AuthService.register({ ...registerDto, company: { name: "Nova", timezone: "Invalid/Zone", country: "PT" } })).rejects.toMatchObject({ statusCode: HttpStatus.BAD_REQUEST });
+    await expect(AuthService.register({ ...registerDto, company: { name: "Nova", timezone: "", country: "PT" } })).rejects.toMatchObject({ statusCode: HttpStatus.BAD_REQUEST });
+  });
+
+  it("distingue colisão 11000 de e-mail e de nome da empresa", async () => {
+    companyRepository.create.mockRejectedValue({ code: 11000, keyPattern: { email: 1 } });
+    await expect(AuthService.register(registerDto)).rejects.toMatchObject({
+      statusCode: HttpStatus.CONFLICT,
+      message: "Já existe um usuário com este e-mail.",
+    });
+    companyRepository.create.mockRejectedValue({ code: 11000, keyPattern: { name: 1 } });
+    await expect(AuthService.register(registerDto)).rejects.toMatchObject({
+      statusCode: HttpStatus.CONFLICT,
+      message: "Já existe uma empresa com este nome.",
+    });
   });
 
   it("aborta a transação quando criação falha e não envia welcome", async () => {
@@ -127,8 +168,8 @@ describe("AuthService.register", () => {
     jwtProvider.generateEmailVerificationToken.mockImplementation(() => {
       throw new Error("email secret missing");
     });
-    await expect(AuthService.register(registerDto)).resolves.toMatchObject({
-      tokens: { accessToken: "access-token" },
+    await expect(AuthService.register(registerDto)).resolves.toEqual({
+      email: "owner@example.com",
     });
     expect(session.commitTransaction).toHaveBeenCalledOnce();
     expect(session.abortTransaction).not.toHaveBeenCalled();
@@ -436,12 +477,17 @@ describe("AuthService.password e email verification", () => {
     await AuthService.verifyEmail("email-token");
     expect(userRepository.findById).toHaveBeenCalledWith(userId);
     expect(userRepository.verifyEmail).toHaveBeenCalledWith(userId);
-    jwtProvider.verifyEmailVerificationToken.mockReturnValue({ userId, type: TokenType.ACCESS });
+    jwtProvider.verifyEmailVerificationToken.mockReturnValue({ userId, companyId, type: TokenType.ACCESS });
     await expect(AuthService.verifyEmail("wrong-type")).rejects.toMatchObject({ statusCode: HttpStatus.UNAUTHORIZED });
-    jwtProvider.verifyEmailVerificationToken.mockReturnValue({ userId: "missing", type: TokenType.EMAIL_VERIFICATION });
+    jwtProvider.verifyEmailVerificationToken.mockReturnValue({ userId: "missing", companyId, type: TokenType.EMAIL_VERIFICATION });
     userRepository.findById.mockResolvedValue(null);
     await expect(AuthService.verifyEmail("missing-user")).rejects.toMatchObject({ statusCode: HttpStatus.NOT_FOUND });
     jwtProvider.verifyEmailVerificationToken.mockReturnValue({ userId, type: TokenType.EMAIL_VERIFICATION });
+    userRepository.findById.mockResolvedValue(makeUser({ emailVerified: false }));
+    await expect(AuthService.verifyEmail("missing-company")).rejects.toMatchObject({ statusCode: HttpStatus.UNAUTHORIZED });
+    jwtProvider.verifyEmailVerificationToken.mockReturnValue({ userId, companyId: "507f1f77bcf86cd799439099", type: TokenType.EMAIL_VERIFICATION });
+    await expect(AuthService.verifyEmail("other-company")).rejects.toMatchObject({ statusCode: HttpStatus.UNAUTHORIZED });
+    jwtProvider.verifyEmailVerificationToken.mockReturnValue({ userId, companyId, type: TokenType.EMAIL_VERIFICATION });
     userRepository.findById.mockResolvedValue(makeUser({ emailVerified: true }));
     userRepository.verifyEmail.mockClear();
     await AuthService.verifyEmail("already-verified");

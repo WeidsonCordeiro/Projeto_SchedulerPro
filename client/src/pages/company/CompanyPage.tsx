@@ -366,7 +366,9 @@ export default function CompanyPage() {
                 </>
               )}
 
-              {!company.isActive && canActivate && (
+              {!company.isActive &&
+                canActivate &&
+                company.operationalReactivationAllowed !== false && (
                 <>
                   <h3 className="h6 mb-2">Reativar a empresa</h3>
                   <p className="text-muted">
@@ -387,6 +389,20 @@ export default function CompanyPage() {
                     )}
                     Reativar empresa
                   </button>
+                </>
+              )}
+
+              {!company.isActive &&
+                canActivate &&
+                company.operationalReactivationAllowed === false && (
+                <>
+                  <h3 className="h6 mb-2">A aguardar a primeira activação</h3>
+                  <p className="text-muted mb-0">
+                    A empresa fica activa automaticamente quando o e-mail do
+                    OWNER estiver confirmado e o registo cumprir as condições
+                    de aprovação. Esta activação não pode ser feita
+                    manualmente.
+                  </p>
                 </>
               )}
             </div>

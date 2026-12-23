@@ -18,6 +18,15 @@ export interface ISubscription {
   founder: boolean;
   cancellationRequestedAt?: Date | null;
   cancelEffectiveAt?: Date | null;
+  trialExtensionDays: number;
+  trialExtensions: Array<{
+    days: number;
+    reason: string;
+    administratorId: Types.ObjectId;
+    extendedAt: Date;
+    previousTrialEndsAt: Date;
+    newTrialEndsAt: Date;
+  }>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -48,6 +57,24 @@ const SubscriptionSchema = new Schema<ISubscription>(
     founder: { type: Boolean, default: false },
     cancellationRequestedAt: { type: Date, default: null },
     cancelEffectiveAt: { type: Date, default: null },
+    trialExtensionDays: { type: Number, default: 0 },
+    trialExtensions: {
+      type: [
+        {
+          days: { type: Number, required: true },
+          reason: { type: String, required: true },
+          administratorId: {
+            type: Schema.Types.ObjectId,
+            ref: "PlatformAdministrator",
+            required: true,
+          },
+          extendedAt: { type: Date, required: true },
+          previousTrialEndsAt: { type: Date, required: true },
+          newTrialEndsAt: { type: Date, required: true },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,
