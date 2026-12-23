@@ -26,6 +26,7 @@ import AppointmentRepository from "../../appointments/repositories/AppointmentRe
 import { withCompanyLifecycleTransaction } from "./company-lifecycle-transaction";
 import type { ClientSession } from "mongoose";
 import SubscriptionService from "../../platform/services/SubscriptionService";
+import IndependentOperationalBlockService from "../../platform/services/IndependentOperationalBlockService";
 import {
   ImageEntity,
   type StoredImage,
@@ -376,7 +377,57 @@ class CompanyService {
    */
   public async activate(id: string, companyId: string) {
     this.ensureTenant(id, companyId);
-    const company = await CompanyRepository.findById(id);
+    throw new AppError(
+      HttpMessages.COMPANY_OPERATION_REQUEST_REQUIRED,
+      HttpStatus.FORBIDDEN,
+    );
+  }
+
+  /**
+   * ==========================================================
+   * Desativa uma empresa.
+   * ==========================================================
+   */
+  public async deactivate(id: string, companyId: string) {
+    this.ensureTenant(id, companyId);
+    throw new AppError(
+      HttpMessages.COMPANY_OPERATION_REQUEST_REQUIRED,
+      HttpStatus.FORBIDDEN,
+    );
+  }
+
+  public async applyOperationalDeactivation(
+    id: string,
+    session: ClientSession,
+  ) {
+    const company = await CompanyRepository.findById(id, { session });
+
+    if (!company) {
+      throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
+    }
+
+    const deactivated =
+      company.isActive === false
+        ? company
+        : await CompanyRepository.deactivate(id, session);
+
+    if (!deactivated) {
+      throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
+    }
+
+    await UserRepository.suspendActiveNonOwnerStaffForCompanyDeactivation(
+      id,
+      session,
+    );
+
+    return deactivated;
+  }
+
+  public async applyOperationalReactivation(
+    id: string,
+    session: ClientSession,
+  ) {
+    const company = await CompanyRepository.findById(id, { session });
 
     if (!company) {
       throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
@@ -389,79 +440,34 @@ class CompanyService {
       );
     }
 
-    const updatedCompany = await withCompanyLifecycleTransaction(
-      async (session) => {
-        const activated =
-          company.isActive === true
-            ? company
-            : await CompanyRepository.activate(id, session);
+    const activated =
+      company.isActive === true
+        ? company
+        : await CompanyRepository.activate(id, session);
 
-        if (!activated) {
-          throw new AppError(
-            HttpMessages.COMPANY_NOT_FOUND,
-            HttpStatus.NOT_FOUND,
-          );
-        }
-
-        await UserRepository.restoreUsersSuspendedByCompanyDeactivation(
-          id,
-          session,
-        );
-
-        return activated;
-      },
-    );
-
-    return this.toTenantResponse(updatedCompany);
-  }
-
-  /**
-   * ==========================================================
-   * Desativa uma empresa.
-   * ==========================================================
-   */
-  public async deactivate(id: string, companyId: string) {
-    this.ensureTenant(id, companyId);
-    const company = await CompanyRepository.findById(id);
-
-    if (!company) {
+    if (!activated) {
       throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
     }
 
-    if (company.isActive === false) {
-      await withCompanyLifecycleTransaction(async (session) => {
-        await UserRepository.suspendActiveNonOwnerStaffForCompanyDeactivation(
-          id,
-          session,
-        );
+    const independentBlock =
+      await IndependentOperationalBlockService.hasIndependentBlock(id);
 
-        return company;
-      });
-
-      return this.toTenantResponse(company);
+    if (!independentBlock) {
+      await UserRepository.restoreUsersSuspendedByCompanyDeactivation(
+        id,
+        session,
+      );
     }
 
-    const updatedCompany = await withCompanyLifecycleTransaction(
-      async (session) => {
-        const deactivated = await CompanyRepository.deactivate(id, session);
+    return activated;
+  }
 
-        if (!deactivated) {
-          throw new AppError(
-            HttpMessages.COMPANY_NOT_FOUND,
-            HttpStatus.NOT_FOUND,
-          );
-        }
-
-        await UserRepository.suspendActiveNonOwnerStaffForCompanyDeactivation(
-          id,
-          session,
-        );
-
-        return deactivated;
-      },
-    );
-
-    return this.toTenantResponse(updatedCompany);
+  public async hasCompletedFirstActivationFor(companyId: string) {
+    const company = await CompanyRepository.findById(companyId);
+    if (!company) {
+      return false;
+    }
+    return this.hasCompletedFirstActivation(company);
   }
 }
 

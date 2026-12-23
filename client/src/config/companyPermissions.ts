@@ -14,8 +14,8 @@ export interface CompanyAbilities {
  *
  *  - COMPANY_READ        (GET /companies)           -> OWNER, ADMIN
  *  - COMPANY_UPDATE      (PATCH /companies/:id)     -> OWNER, ADMIN
- *  - COMPANY_ACTIVATE    (PATCH .../activate)       -> OWNER
- *  - COMPANY_DEACTIVATE  (PATCH .../deactivate)     -> OWNER
+ *  - COMPANY_OPERATION_REQUEST (pedidos operacionais) -> OWNER
+ *  - COMPANY_ACTIVATE / COMPANY_DEACTIVATE deixam de executar a alteração directa
  *  - COMPANY_DELETE      (DELETE /companies/:id)    -> OWNER
  *  - MANAGER, EMPLOYEE e CLIENT não possuem nenhuma permissão de empresa.
  *

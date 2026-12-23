@@ -12,6 +12,10 @@
  * Nenhuma permissão nova é criada — reaproveita-se apenas o
  * RBAC de roles existente.
  *
+ * Com a empresa operacionalmente inactiva, só o OWNER consulta
+ * e marca as próprias notificações. Os restantes papéis
+ * continuam sujeitos a requireOperationalCompany.
+ *
  * ==========================================================
  */
 
@@ -35,7 +39,7 @@ const notificationRoutes = Router();
 const notificationGuards = [
   AuthMiddleware.authenticate,
   PasswordChangeMiddleware.requirePasswordChangeCompleted,
-  RequireOperationalCompanyMiddleware.requireOperationalCompany,
+  RequireOperationalCompanyMiddleware.requireOperationalCompanyOrOwner,
   authorize(Role.OWNER, Role.ADMIN, Role.MANAGER, Role.EMPLOYEE),
 ];
 

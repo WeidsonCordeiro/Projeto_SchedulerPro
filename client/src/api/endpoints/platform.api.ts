@@ -18,6 +18,29 @@ export interface PlatformSettings {
   requireCompanyApproval: boolean;
 }
 
+export interface PlatformOperationRequest {
+  id: string;
+  companyId: string;
+  type: "deactivate" | "reactivate";
+  status: "pending" | "approved" | "rejected";
+  requestedBy: string;
+  reason: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  company: {
+    id: string;
+    name: string;
+    isActive: boolean;
+    country: string | null;
+    approvalStatus: string | null;
+  } | null;
+  owner: { name: string; email: string } | null;
+  subscriptionStatus: string | null;
+}
+
 export interface PlatformRegistration {
   id: string;
   name: string;
@@ -115,6 +138,31 @@ const platformApi = {
   async reconsiderRegistration(companyId: string) {
     const { data } = await platformClient.post(
       `/platform/registrations/${companyId}/reconsider`,
+    );
+    return data;
+  },
+
+  async listOperationRequests(status?: string) {
+    const { data } = await platformClient.get<
+      ApiResponse<PlatformOperationRequest[]>
+    >("/platform/operation-requests", {
+      params: status ? { status } : undefined,
+    });
+    return data;
+  },
+
+  async approveOperationRequest(requestId: string, reason?: string) {
+    const { data } = await platformClient.post(
+      `/platform/operation-requests/${requestId}/approve`,
+      reason ? { reason } : {},
+    );
+    return data;
+  },
+
+  async rejectOperationRequest(requestId: string, reason?: string) {
+    const { data } = await platformClient.post(
+      `/platform/operation-requests/${requestId}/reject`,
+      reason ? { reason } : {},
     );
     return data;
   },

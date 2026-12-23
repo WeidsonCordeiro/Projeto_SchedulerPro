@@ -2,50 +2,101 @@ import { FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import platformApi, {
   type PlatformAdministratorSession,
+  type PlatformOperationRequest,
   type PlatformRegistration,
 } from "../../api/endpoints/platform.api";
 import { getApiError, getFriendlyErrorMessage } from "../../api/errors";
+
+function displayOrDash(value: string | null | undefined) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : "—";
+}
+
+function subscriptionStatusLabel(status: string | null | undefined) {
+  if (!status) {
+    return "—";
+  }
+  if (status === "trialing") {
+    return "Período experimental";
+  }
+  if (status === "active") {
+    return "Activa";
+  }
+  if (status === "past_due") {
+    return "Em atraso";
+  }
+  if (status === "cancelled") {
+    return "Cancelada";
+  }
+  return status;
+}
 
 export default function PlatformHomePage() {
   const navigate = useNavigate();
   const [admin, setAdmin] = useState<PlatformAdministratorSession | null>(null);
   const [registrations, setRegistrations] = useState<PlatformRegistration[]>([]);
+  const [operationRequests, setOperationRequests] = useState<
+    PlatformOperationRequest[]
+  >([]);
+  const [decisionReason, setDecisionReason] = useState<Record<string, string>>(
+    {},
+  );
   const [requireCompanyApproval, setRequireCompanyApproval] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [extensionDays, setExtensionDays] = useState<Record<string, string>>({});
   const [extensionReason, setExtensionReason] = useState<Record<string, string>>(
     {},
   );
 
   async function loadDashboard() {
-    const session = await platformApi.me();
-    const administrator = session.data ?? null;
-    if (administrator) {
-      setAdmin(administrator);
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const session = await platformApi.me();
+      const administrator = session.data ?? null;
+      if (administrator) {
+        setAdmin(administrator);
+      }
+
+      const canReadQueue = Boolean(
+        administrator?.permissions.includes("PLATFORM_COMPANY_READ"),
+      );
+      const canReadSettings = Boolean(
+        administrator?.permissions.includes("PLATFORM_SETTINGS"),
+      );
+      const canReviewOperations = Boolean(
+        administrator?.permissions.includes("PLATFORM_OPERATION_REQUEST_REVIEW"),
+      );
+
+      const [settings, queue, operations] = await Promise.all([
+        canReadSettings ? platformApi.settings() : Promise.resolve(null),
+        canReadQueue ? platformApi.listRegistrations() : Promise.resolve(null),
+        canReviewOperations
+          ? platformApi.listOperationRequests("pending")
+          : Promise.resolve(null),
+      ]);
+
+      if (settings?.data) {
+        setRequireCompanyApproval(settings.data.requireCompanyApproval);
+      }
+      setRegistrations(queue?.data ?? []);
+      setOperationRequests(operations?.data ?? []);
+    } catch (error) {
+      const failure = getApiError(error);
+      if (failure.status === 401) {
+        navigate("/platform/login", { replace: true });
+        return;
+      }
+      setLoadError(getFriendlyErrorMessage(failure));
+    } finally {
+      setIsLoading(false);
     }
-
-    const canReadQueue = Boolean(
-      administrator?.permissions.includes("PLATFORM_COMPANY_READ"),
-    );
-    const canReadSettings = Boolean(
-      administrator?.permissions.includes("PLATFORM_SETTINGS"),
-    );
-
-    const [settings, queue] = await Promise.all([
-      canReadSettings ? platformApi.settings() : Promise.resolve(null),
-      canReadQueue ? platformApi.listRegistrations() : Promise.resolve(null),
-    ]);
-
-    if (settings?.data) {
-      setRequireCompanyApproval(settings.data.requireCompanyApproval);
-    }
-    setRegistrations(queue?.data ?? []);
   }
 
   useEffect(() => {
-    loadDashboard().catch(() => {
-      navigate("/platform/login", { replace: true });
-    });
+    void loadDashboard();
   }, [navigate]);
 
   async function handleLogout() {
@@ -70,13 +121,33 @@ export default function PlatformHomePage() {
     );
   }
 
-  if (!admin) {
+  if (isLoading && !admin) {
     return <p className="p-4">A carregar a sessão administrativa...</p>;
+  }
+
+  if (!admin) {
+    return (
+      <div className="container py-5">
+        <div className="alert alert-danger" role="alert">
+          {loadError ?? "Não foi possível carregar o painel administrativo."}
+        </div>
+        <button
+          type="button"
+          className="btn btn-outline-primary"
+          onClick={() => void loadDashboard()}
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
   }
 
   const canReview = admin.permissions.includes("PLATFORM_REGISTRATION_REVIEW");
   const canExtend = admin.permissions.includes("PLATFORM_TRIAL_EXTEND");
   const canSettings = admin.permissions.includes("PLATFORM_SETTINGS");
+  const canReviewOperations = admin.permissions.includes(
+    "PLATFORM_OPERATION_REQUEST_REVIEW",
+  );
 
   return (
     <div className="container py-5">
@@ -93,6 +164,21 @@ export default function PlatformHomePage() {
           Terminar sessão
         </button>
       </div>
+
+      {loadError && (
+        <div className="alert alert-danger" role="alert">
+          {loadError}
+          <div className="mt-2">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-danger"
+              onClick={() => void loadDashboard()}
+            >
+              Tentar novamente
+            </button>
+          </div>
+        </div>
+      )}
 
       {errorMessage && (
         <div className="alert alert-danger" role="alert">
@@ -124,6 +210,97 @@ export default function PlatformHomePage() {
             Guardar configuração
           </button>
         </form>
+      )}
+
+      {canReviewOperations && (
+        <>
+          <h2 className="h5 mb-3">Pedidos operacionais pendentes</h2>
+          {operationRequests.length === 0 ? (
+            <p>Não há pedidos operacionais pendentes.</p>
+          ) : (
+            <div className="table-responsive mb-4">
+              <table className="table align-middle">
+                <thead>
+                  <tr>
+                    <th>Empresa</th>
+                    <th>Tipo</th>
+                    <th>Motivo</th>
+                    <th>Data</th>
+                    <th>OWNER</th>
+                    <th>Estado actual</th>
+                    <th>Assinatura</th>
+                    <th>Acções</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {operationRequests.map((request) => (
+                    <tr key={request.id}>
+                      <td>{request.company?.name ?? request.companyId}</td>
+                      <td>
+                        {request.type === "deactivate"
+                          ? "Desactivação"
+                          : "Reactivação"}
+                      </td>
+                      <td>{displayOrDash(request.reason)}</td>
+                      <td>{new Date(request.createdAt).toLocaleString("pt-PT")}</td>
+                      <td>{request.owner?.email ?? "—"}</td>
+                      <td>
+                        {request.company?.isActive ? "Operacional" : "Inactiva"}
+                      </td>
+                      <td>{subscriptionStatusLabel(request.subscriptionStatus)}</td>
+                      <td>
+                        <div className="d-flex flex-column gap-2">
+                          <input
+                            className="form-control form-control-sm"
+                            placeholder="Observação"
+                            maxLength={500}
+                            value={decisionReason[request.id] ?? ""}
+                            onChange={(event) =>
+                              setDecisionReason((current) => ({
+                                ...current,
+                                [request.id]: event.target.value,
+                              }))
+                            }
+                          />
+                          <div className="d-flex gap-2">
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-success"
+                              onClick={() =>
+                                runAction(() =>
+                                  platformApi.approveOperationRequest(
+                                    request.id,
+                                    decisionReason[request.id],
+                                  ),
+                                )
+                              }
+                            >
+                              Aprovar
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-danger"
+                              onClick={() =>
+                                runAction(() =>
+                                  platformApi.rejectOperationRequest(
+                                    request.id,
+                                    decisionReason[request.id],
+                                  ),
+                                )
+                              }
+                            >
+                              Rejeitar
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
 
       <h2 className="h5 mb-3">Registos de empresas</h2>

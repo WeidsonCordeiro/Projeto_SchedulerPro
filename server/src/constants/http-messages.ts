@@ -99,6 +99,22 @@ export const HttpMessages = {
     "A empresa está desactivada. O acesso ao sistema não está disponível.",
   COMPANY_FIRST_ACTIVATION_REQUIRED:
     "A primeira activação ocorre automaticamente no início do período experimental.",
+  COMPANY_OPERATION_REQUEST_REQUIRED:
+    "A alteração operacional da empresa passa a ser feita por pedido ao administrador global.",
+  OPERATION_REQUEST_CREATED: "Pedido operacional registado.",
+  OPERATION_REQUESTS_FOUND: "Pedidos operacionais encontrados.",
+  OPERATION_REQUEST_DECIDED: "Pedido operacional decidido.",
+  OPERATION_REQUEST_PENDING_EXISTS:
+    "Já existe um pedido pendente deste tipo para a empresa.",
+  OPERATION_REQUEST_INVALID:
+    "O pedido operacional não é válido para o estado actual da empresa.",
+  OPERATION_REQUEST_NOT_FOUND: "Pedido operacional não encontrado.",
+  OPERATION_REQUEST_DECISION_REFUSED:
+    "A decisão deste pedido operacional foi recusada.",
+  OPERATION_REQUEST_STALE:
+    "O pedido operacional já não é compatível com o estado actual da empresa.",
+  OPERATION_REQUEST_STATUS_INVALID:
+    "O estado do pedido deve ser pending, approved ou rejected.",
   COMPANY_LOGO_UPDATED: "Logo da empresa atualizada com sucesso.",
   COMPANY_LOGO_REMOVED: "Logo da empresa removida com sucesso.",
 

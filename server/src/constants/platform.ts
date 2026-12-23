@@ -58,4 +58,29 @@ export const CURRENT_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = [
   SubscriptionStatus.PAST_DUE,
 ];
 
+export const OperationRequestType = {
+  DEACTIVATE: "deactivate",
+  REACTIVATE: "reactivate",
+} as const;
+
+export type OperationRequestType =
+  (typeof OperationRequestType)[keyof typeof OperationRequestType];
+
+export const OperationRequestStatus = {
+  PENDING: "pending",
+  APPROVED: "approved",
+  REJECTED: "rejected",
+} as const;
+
+export const PlatformAuditActorKind = {
+  PLATFORM_ADMINISTRATOR: "platform_administrator",
+  TENANT_USER: "tenant_user",
+} as const;
+
+export type PlatformAuditActorKind =
+  (typeof PlatformAuditActorKind)[keyof typeof PlatformAuditActorKind];
+
+export type OperationRequestStatus =
+  (typeof OperationRequestStatus)[keyof typeof OperationRequestStatus];
+
 export const PLATFORM_ACTIVATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;

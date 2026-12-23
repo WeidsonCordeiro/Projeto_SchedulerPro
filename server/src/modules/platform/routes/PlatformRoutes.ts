@@ -2,11 +2,16 @@ import { Router } from "express";
 import { body } from "express-validator";
 import PlatformAuthController from "../controllers/PlatformAuthController";
 import PlatformRegistrationController from "../controllers/PlatformRegistrationController";
+import PlatformOperationRequestController from "../controllers/PlatformOperationRequestController";
 import { validateRequest } from "../../../middlewares/validation.middleware";
 import { validateObjectId } from "../../../middlewares/object-id.middleware";
 import RequirePlatformAdminMiddleware from "../../../middlewares/require-platform-admin.middleware";
 import { createAuthRateLimit } from "../../../middlewares/auth-rate-limit.middleware";
 import { PlatformPermission } from "../../../constants/platform";
+import {
+  decideOperationRequestValidator,
+  listOperationRequestsValidator,
+} from "../validators/operation-request-decision.validator";
 
 const router = Router();
 
@@ -125,6 +130,41 @@ router.post(
   ),
   validateObjectId("companyId"),
   PlatformRegistrationController.reconsider,
+);
+
+router.get(
+  "/operation-requests",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_OPERATION_REQUEST_REVIEW,
+  ),
+  listOperationRequestsValidator,
+  validateRequest,
+  PlatformOperationRequestController.list,
+);
+
+router.post(
+  "/operation-requests/:requestId/approve",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_OPERATION_REQUEST_REVIEW,
+  ),
+  validateObjectId("requestId"),
+  decideOperationRequestValidator,
+  validateRequest,
+  PlatformOperationRequestController.approve,
+);
+
+router.post(
+  "/operation-requests/:requestId/reject",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_OPERATION_REQUEST_REVIEW,
+  ),
+  validateObjectId("requestId"),
+  decideOperationRequestValidator,
+  validateRequest,
+  PlatformOperationRequestController.reject,
 );
 
 router.post(

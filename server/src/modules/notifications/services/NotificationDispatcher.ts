@@ -90,7 +90,7 @@ interface AppointmentContext {
   emailSubject: string;
 }
 
-const EVENT_CONTEXT: Record<NotificationType, AppointmentContext> = {
+const EVENT_CONTEXT: Partial<Record<NotificationType, AppointmentContext>> = {
   [NotificationType.APPOINTMENT_CREATED]: {
     title: "Novo agendamento",
     emailTemplate: appointmentCreatedEmail,
@@ -268,7 +268,7 @@ class NotificationDispatcher {
       companyId: new Types.ObjectId(input.companyId),
       userId: user._id,
       type: input.type,
-      title: EVENT_CONTEXT[input.type].title,
+      title: EVENT_CONTEXT[input.type]?.title ?? "Agendamento",
       message: `${clientName} — ${serviceName ?? "Serviço"} em ${dateTimeLabel}.`,
       metadata: {
         appointmentId: new Types.ObjectId(input.appointmentId),

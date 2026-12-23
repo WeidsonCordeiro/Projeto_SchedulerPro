@@ -726,13 +726,13 @@ describe("fase 2: registo, aprovação e trial", () => {
     const deactivate = await request(app)
       .patch(`/api/companies/${company!._id.toString()}/deactivate`)
       .set("Cookie", cookies);
-    expect(deactivate.status).toBe(200);
-    expect((await Company.findById(company!._id))?.isActive).toBe(false);
+    expect(deactivate.status).toBe(403);
+    expect((await Company.findById(company!._id))?.isActive).toBe(true);
 
     const reactivate = await request(app)
       .patch(`/api/companies/${company!._id.toString()}/activate`)
       .set("Cookie", cookies);
-    expect(reactivate.status).toBe(200);
+    expect(reactivate.status).toBe(403);
     expect((await Company.findById(company!._id))?.isActive).toBe(true);
     expect(await Subscription.countDocuments({ companyId: company!._id })).toBe(1);
   });
@@ -761,8 +761,10 @@ describe("fase 2: registo, aprovação e trial", () => {
     expect((await Company.findById(legacy._id))?.isActive).toBe(false);
     expect((await Company.findById(legacy._id))?.approvalStatus).toBeFalsy();
 
-    await CompanyService.activate(legacy._id.toString(), legacy._id.toString());
-    expect((await Company.findById(legacy._id))?.isActive).toBe(true);
+    await expect(
+      CompanyService.activate(legacy._id.toString(), legacy._id.toString()),
+    ).rejects.toMatchObject({ statusCode: 403 });
+    expect((await Company.findById(legacy._id))?.isActive).toBe(false);
     expect(await Subscription.countDocuments({ companyId: legacy._id })).toBe(0);
   });
 

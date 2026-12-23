@@ -30,6 +30,11 @@ vi.mock("../../../src/middlewares/require-operational-company.middleware", () =>
       _res: Response,
       next: NextFunction,
     ) => next(),
+    requireOperationalCompanyOrOwner: (
+      _req: Request,
+      _res: Response,
+      next: NextFunction,
+    ) => next(),
   },
 }));
 
@@ -77,12 +82,15 @@ beforeEach(() => {
 });
 
 describe("Companies lifecycle — RBAC nas rotas", () => {
-  it.each([Role.OWNER])("permite %s desactivar a empresa", async (role) => {
+  it.each([Role.OWNER])("encaminha %s para a recusa da desactivação directa", async (role) => {
     authenticateAs(role);
+    companyServiceMock.deactivate.mockRejectedValue(
+      new AppError("pedido obrigatório", HttpStatus.FORBIDDEN),
+    );
     const response = await request(buildApp()).patch(
       `/companies/${companyId}/deactivate`,
     );
-    expect(response.status).toBe(HttpStatus.OK);
+    expect(response.status).toBe(HttpStatus.FORBIDDEN);
     expect(companyServiceMock.deactivate).toHaveBeenCalled();
   });
 
@@ -98,12 +106,15 @@ describe("Companies lifecycle — RBAC nas rotas", () => {
     },
   );
 
-  it.each([Role.OWNER])("permite %s reactivar a empresa", async (role) => {
+  it.each([Role.OWNER])("encaminha %s para a recusa da reactivação directa", async (role) => {
     authenticateAs(role);
+    companyServiceMock.activate.mockRejectedValue(
+      new AppError("pedido obrigatório", HttpStatus.FORBIDDEN),
+    );
     const response = await request(buildApp()).patch(
       `/companies/${companyId}/activate`,
     );
-    expect(response.status).toBe(HttpStatus.OK);
+    expect(response.status).toBe(HttpStatus.FORBIDDEN);
     expect(companyServiceMock.activate).toHaveBeenCalled();
   });
 

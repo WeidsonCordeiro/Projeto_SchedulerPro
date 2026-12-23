@@ -101,14 +101,17 @@ describe("CompanyService", () => {
   it("atualiza, ativa, desativa e remove somente a própria empresa", async () => {
     await CompanyService.update(id, { timezone: "UTC" }, id);
     companyRepository.findById.mockResolvedValue({ ...company, isActive: false });
-    await CompanyService.activate(id, id);
+    await expect(CompanyService.activate(id, id)).rejects.toMatchObject({
+      statusCode: 403,
+    });
     companyRepository.findById.mockResolvedValue(company);
-    await CompanyService.deactivate(id, id);
+    await expect(CompanyService.deactivate(id, id)).rejects.toMatchObject({
+      statusCode: 403,
+    });
     await CompanyService.delete(id, id);
     expect(companyRepository.update).toHaveBeenCalledWith(id, { timezone: "UTC" });
-    expect(lifecycleTx.withCompanyLifecycleTransaction).toHaveBeenCalled();
-    expect(companyRepository.activate).toHaveBeenCalledWith(id, expect.anything());
-    expect(companyRepository.deactivate).toHaveBeenCalledWith(id, expect.anything());
+    expect(companyRepository.activate).not.toHaveBeenCalled();
+    expect(companyRepository.deactivate).not.toHaveBeenCalled();
     expect(companyRepository.softDelete).toHaveBeenCalledWith(id, expect.anything());
   });
 });

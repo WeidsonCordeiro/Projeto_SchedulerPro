@@ -18,6 +18,8 @@ import { Permission } from "../../../constants/permissions";
 import PasswordChangeMiddleware from "../../../middlewares/require-password-change.middleware";
 import { validateObjectId } from "../../../middlewares/object-id.middleware";
 import { updateCompanyValidator } from "../validators/update-company.validator";
+import { createOperationRequestValidator } from "../validators/operation-request.validator";
+import CompanyOperationRequestController from "../controllers/CompanyOperationRequestController";
 import { validateRequest } from "../../../middlewares/validation.middleware";
 import { uploadSingleImage } from "../../../providers/images/imageUpload.middleware";
 import RequireOperationalCompanyMiddleware from "../../../middlewares/require-operational-company.middleware";
@@ -60,6 +62,26 @@ router.delete(
   PasswordChangeMiddleware.requirePasswordChangeCompleted,
   hasPermission(Permission.COMPANY_DELETE),
   CompanyController.delete,
+);
+
+router.get(
+  "/:id/operation-requests",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_OPERATION_REQUEST),
+  CompanyOperationRequestController.list,
+);
+
+router.post(
+  "/:id/operation-requests",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_OPERATION_REQUEST),
+  createOperationRequestValidator,
+  validateRequest,
+  CompanyOperationRequestController.create,
 );
 
 router.patch(

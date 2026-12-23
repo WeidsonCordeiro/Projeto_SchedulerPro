@@ -2,6 +2,7 @@ import { HydratedDocument, Schema, Types, model } from "mongoose";
 
 export interface IPlatformAudit {
   actorId?: Types.ObjectId | null;
+  actorKind?: "platform_administrator" | "tenant_user" | null;
   companyId?: Types.ObjectId | null;
   operation: string;
   at: Date;
@@ -16,7 +17,11 @@ const PlatformAuditSchema = new Schema<IPlatformAudit>(
   {
     actorId: {
       type: Schema.Types.ObjectId,
-      ref: "PlatformAdministrator",
+      default: null,
+    },
+    actorKind: {
+      type: String,
+      enum: ["platform_administrator", "tenant_user"],
       default: null,
     },
     companyId: {

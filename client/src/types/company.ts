@@ -43,3 +43,17 @@ export interface UpdateCompanyPayload {
   name?: string;
   timezone?: string;
 }
+
+export interface OperationRequest {
+  id: string;
+  companyId: string;
+  type: "deactivate" | "reactivate";
+  status: "pending" | "approved" | "rejected";
+  requestedBy: string;
+  reason: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

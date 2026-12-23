@@ -8,7 +8,7 @@ import DestructiveConfirmModal from "../../components/common/DestructiveConfirmM
 import { getCompanyAbilities } from "../../config/companyPermissions";
 import { useAppDispatch, useAppSelector } from "../../store";
 import { commitCompanyToStore } from "../../store/companySessionSync";
-import type { Company } from "../../types/company";
+import type { Company, OperationRequest } from "../../types/company";
 import AutoDismissAlert from "../../components/common/AutoDismissAlert";
 import PageHeader from "../../components/common/PageHeader";
 import ErrorState from "../../components/common/ErrorState";
@@ -44,6 +44,19 @@ function CompanyReadOnlyProfile({ company }: { company: Company }) {
 const COMPANY_DELETED_LOGIN_MESSAGE =
   "Empresa eliminada com sucesso. A sua sessão foi encerrada.";
 
+function operationRequestStatusLabel(status: OperationRequest["status"]) {
+  if (status === "pending") {
+    return "Pendente";
+  }
+  if (status === "approved") {
+    return "Aprovado";
+  }
+  if (status === "rejected") {
+    return "Rejeitado";
+  }
+  return status;
+}
+
 export default function CompanyPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -62,6 +75,14 @@ export default function CompanyPage() {
   const [deactivateModalError, setDeactivateModalError] = useState<
     string | null
   >(null);
+  const [reactivateModalOpen, setReactivateModalOpen] = useState(false);
+  const [reactivateModalError, setReactivateModalError] = useState<
+    string | null
+  >(null);
+  const [operationRequests, setOperationRequests] = useState<OperationRequest[]>(
+    [],
+  );
+  const [requestReason, setRequestReason] = useState("");
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -101,13 +122,19 @@ export default function CompanyPage() {
       }
       setCompanyData(loaded);
       dispatch(commitCompanyToStore(loaded));
+      if (canActivate) {
+        const requests = await companyApi.listOperationRequests(loaded.id);
+        setOperationRequests(requests.data ?? []);
+      } else {
+        setOperationRequests([]);
+      }
     } catch (error) {
       const failure = getApiError(error);
       setLoadError(getFriendlyErrorMessage(failure));
     } finally {
       setIsLoading(false);
     }
-  }, [dispatch]);
+  }, [canActivate, dispatch]);
 
   useEffect(() => {
     if (!canView) {
@@ -153,14 +180,20 @@ export default function CompanyPage() {
     setDeactivateModalError(null);
     setLifecycleLoading(true);
     try {
-      const response = await companyApi.deactivateCompany(company.id);
-      const updated = response.data;
-      if (!updated) {
+      const response = await companyApi.createOperationRequest(company.id, {
+        type: "deactivate",
+        reason: requestReason.trim() || undefined,
+      });
+      if (!response.data) {
         setDeactivateModalError("Resposta inválida do servidor.");
         return;
       }
-      applyCompanyUpdate(updated, "Empresa desativada com sucesso.");
+      setSuccessMessage(
+        "Pedido de desactivação registado. A empresa continua operacional até à decisão.",
+      );
+      setRequestReason("");
       setDeactivateModalOpen(false);
+      await loadCompany();
     } catch (error) {
       const failure = getApiError(error);
       setDeactivateModalError(getFriendlyErrorMessage(failure));
@@ -209,24 +242,44 @@ export default function CompanyPage() {
     }
   }
 
-  async function handleActivate() {
+  function openReactivateModal() {
+    setReactivateModalError(null);
+    setReactivateModalOpen(true);
+  }
+
+  function closeReactivateModal() {
+    if (lifecycleLoading) {
+      return;
+    }
+    setReactivateModalOpen(false);
+    setReactivateModalError(null);
+  }
+
+  async function handleConfirmReactivate() {
     if (!company) {
       return;
     }
 
-    setLifecycleError(null);
+    setReactivateModalError(null);
     setLifecycleLoading(true);
     try {
-      const response = await companyApi.activateCompany(company.id);
-      const updated = response.data;
-      if (!updated) {
-        setLifecycleError("Resposta inválida do servidor.");
+      const response = await companyApi.createOperationRequest(company.id, {
+        type: "reactivate",
+        reason: requestReason.trim() || undefined,
+      });
+      if (!response.data) {
+        setReactivateModalError("Resposta inválida do servidor.");
         return;
       }
-      applyCompanyUpdate(updated, "Empresa reativada com sucesso.");
+      setSuccessMessage(
+        "Pedido de reactivação registado. A empresa permanece inactiva até à decisão.",
+      );
+      setRequestReason("");
+      setReactivateModalOpen(false);
+      await loadCompany();
     } catch (error) {
       const failure = getApiError(error);
-      setLifecycleError(getFriendlyErrorMessage(failure));
+      setReactivateModalError(getFriendlyErrorMessage(failure));
     } finally {
       setLifecycleLoading(false);
     }
@@ -349,11 +402,36 @@ export default function CompanyPage() {
                 </dd>
               </dl>
 
-              {company.isActive && canDeactivate && (
+              {operationRequests.some((request) => request.status === "pending") && (
+                <div className="alert alert-info" role="status">
+                  Existe um pedido operacional pendente. A disponibilidade da
+                  empresa só muda depois da decisão do administrador global.
+                </div>
+              )}
+
+              {operationRequests.length > 0 && (
+                <ul className="list-unstyled mb-3">
+                  {operationRequests.slice(0, 5).map((request) => (
+                    <li key={request.id}>
+                      {request.type === "deactivate"
+                        ? "Desactivação"
+                        : "Reactivação"}{" "}
+                      — {operationRequestStatusLabel(request.status)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {company.isActive &&
+                canDeactivate &&
+                !operationRequests.some(
+                  (request) =>
+                    request.status === "pending" && request.type === "deactivate",
+                ) && (
                 <>
                   <p className="text-muted">
-                    Desativar a empresa suspende os utilizadores que não sejam
-                    OWNER e impede novos agendamentos pelo link público.
+                    A desactivação operacional não cancela a assinatura. O pedido
+                    fica pendente até à decisão do administrador global.
                   </p>
                   <button
                     type="button"
@@ -361,33 +439,31 @@ export default function CompanyPage() {
                     onClick={openDeactivateModal}
                     disabled={lifecycleLoading}
                   >
-                    Desativar empresa
+                    Pedir desactivação
                   </button>
                 </>
               )}
 
               {!company.isActive &&
                 canActivate &&
-                company.operationalReactivationAllowed !== false && (
+                company.operationalReactivationAllowed !== false &&
+                !operationRequests.some(
+                  (request) =>
+                    request.status === "pending" && request.type === "reactivate",
+                ) && (
                 <>
-                  <h3 className="h6 mb-2">Reativar a empresa</h3>
+                  <h3 className="h6 mb-2">Pedir reactivação</h3>
                   <p className="text-muted">
-                    Reativar restaura o acesso dos utilizadores suspendidos pela
-                    desativação e volta a permitir o agendamento público.
+                    A reactivação operacional só remove este impedimento. Outros
+                    bloqueios independentes, quando existirem, mantêm-se.
                   </p>
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => void handleActivate()}
+                    onClick={openReactivateModal}
                     disabled={lifecycleLoading}
                   >
-                    {lifecycleLoading && (
-                      <span
-                        className="spinner-border spinner-border-sm me-1"
-                        aria-hidden="true"
-                      />
-                    )}
-                    Reativar empresa
+                    Pedir reactivação
                   </button>
                 </>
               )}
@@ -461,21 +537,53 @@ export default function CompanyPage() {
 
       <DestructiveConfirmModal
         isOpen={deactivateModalOpen}
-        title="Desativar empresa"
+        title="Pedir desactivação"
         onClose={closeDeactivateModal}
         onConfirm={() => void handleConfirmDeactivate()}
         isSubmitting={lifecycleLoading}
         errorMessage={deactivateModalError}
-        confirmLabel="Desativar"
-        submittingLabel="Desativando..."
+        confirmLabel="Enviar pedido"
+        submittingLabel="A enviar..."
         focusCancelOnOpen
         closeOnEscape
       >
-        <p>Tem certeza que deseja desativar a empresa?</p>
-        <p className="mb-0">
-          Utilizadores que não sejam OWNER deixarão de aceder ao sistema e o
-          agendamento público ficará indisponível até reativar.
+        <p>O pedido fica pendente. A empresa continua operacional até à decisão.</p>
+        <label className="form-label" htmlFor="operation-request-reason">
+          Motivo (opcional)
+        </label>
+        <textarea
+          id="operation-request-reason"
+          className="form-control"
+          value={requestReason}
+          onChange={(event) => setRequestReason(event.target.value)}
+        />
+      </DestructiveConfirmModal>
+
+      <DestructiveConfirmModal
+        isOpen={reactivateModalOpen}
+        title="Pedir reactivação"
+        onClose={closeReactivateModal}
+        onConfirm={() => void handleConfirmReactivate()}
+        isSubmitting={lifecycleLoading}
+        errorMessage={reactivateModalError}
+        confirmLabel="Enviar pedido"
+        submittingLabel="A enviar..."
+        focusCancelOnOpen
+        closeOnEscape
+      >
+        <p>
+          O pedido fica pendente. A empresa permanece inactiva até à decisão do
+          administrador global.
         </p>
+        <label className="form-label" htmlFor="reactivation-request-reason">
+          Motivo (opcional)
+        </label>
+        <textarea
+          id="reactivation-request-reason"
+          className="form-control"
+          value={requestReason}
+          onChange={(event) => setRequestReason(event.target.value)}
+        />
       </DestructiveConfirmModal>
     </section>
   );
