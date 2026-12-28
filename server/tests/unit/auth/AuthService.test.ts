@@ -52,6 +52,11 @@ vi.mock("../../../src/modules/platform/services/PlatformSettingsService", () => 
 vi.mock("../../../src/modules/platform/services/PlatformNotificationService", () => ({
   default: { notifyActiveAdministrators: vi.fn().mockResolvedValue(undefined) },
 }));
+vi.mock("../../../src/modules/platform/services/PriceBookService", () => ({
+  default: {
+    assertActivePriceForCountry: vi.fn().mockResolvedValue(undefined),
+  },
+}));
 vi.mock("../../../src/modules/platform/services/TrialStartService", () => ({
   default: {
     evaluateAndStart: vi.fn().mockResolvedValue({

@@ -78,6 +78,7 @@ import {
   MAX_FAILED_LOGIN_ATTEMPTS,
 } from "../../../constants/login-lockout";
 import { CompanyApprovalStatus } from "../../../constants/platform";
+import PriceBookService from "../../platform/services/PriceBookService";
 import PlatformSettingsService from "../../platform/services/PlatformSettingsService";
 import PlatformNotificationService from "../../platform/services/PlatformNotificationService";
 import TrialStartService, {
@@ -120,6 +121,7 @@ class AuthService {
     if (dto.company.country !== "PT" && dto.company.country !== "BR") {
       throw new AppError(HttpMessages.COUNTRY_INVALID, HttpStatus.BAD_REQUEST);
     }
+    await PriceBookService.assertActivePriceForCountry(dto.company.country);
     Logger.auth("Tentativa de registro.", {
       name: dto.name,
       email: dto.email,

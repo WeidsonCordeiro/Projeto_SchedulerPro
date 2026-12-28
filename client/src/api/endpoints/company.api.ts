@@ -2,6 +2,8 @@ import { apiClient } from "../apiClient";
 import type { ApiResponse } from "../../types/api";
 import type {
   Company,
+  CompanyBilling,
+  CompanyPayment,
   OperationRequest,
   UpdateCompanyPayload,
 } from "../../types/company";
@@ -53,6 +55,35 @@ export const companyApi = {
   async removeCompanyLogo(id: string) {
     const { data } = await apiClient.delete<ApiResponse<Company>>(
       `/companies/${id}/logo`,
+    );
+    return data;
+  },
+
+  async getBilling(id: string) {
+    const { data } = await apiClient.get<ApiResponse<CompanyBilling>>(
+      `/companies/${id}/billing`,
+    );
+    return data;
+  },
+
+  async listPayments(id: string) {
+    const { data } = await apiClient.get<ApiResponse<CompanyPayment[]>>(
+      `/companies/${id}/payments`,
+    );
+    return data;
+  },
+
+  async submitPayment(
+    id: string,
+    payload: {
+      method: string;
+      reference?: string;
+      idempotencyKey: string;
+    },
+  ) {
+    const { data } = await apiClient.post<ApiResponse<CompanyPayment>>(
+      `/companies/${id}/payments`,
+      payload,
     );
     return data;
   },

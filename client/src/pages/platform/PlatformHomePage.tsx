@@ -2,8 +2,12 @@ import { FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import platformApi, {
   type PlatformAdministratorSession,
+  type PlatformFounderCounter,
   type PlatformOperationRequest,
+  type PlatformPayment,
+  type PlatformPriceBook,
   type PlatformRegistration,
+  type PlatformSubscription,
 } from "../../api/endpoints/platform.api";
 import { getApiError, getFriendlyErrorMessage } from "../../api/errors";
 
@@ -49,6 +53,22 @@ export default function PlatformHomePage() {
   const [extensionReason, setExtensionReason] = useState<Record<string, string>>(
     {},
   );
+  const [priceBook, setPriceBook] = useState<PlatformPriceBook[]>([]);
+  const [priceHistory, setPriceHistory] = useState<PlatformPriceBook[]>([]);
+  const [payments, setPayments] = useState<PlatformPayment[]>([]);
+  const [subscriptions, setSubscriptions] = useState<PlatformSubscription[]>(
+    [],
+  );
+  const [founderCounter, setFounderCounter] =
+    useState<PlatformFounderCounter | null>(null);
+  const [priceReason, setPriceReason] = useState<Record<string, string>>({});
+  const [priceFounder, setPriceFounder] = useState<Record<string, string>>({});
+  const [priceStandard, setPriceStandard] = useState<Record<string, string>>(
+    {},
+  );
+  const [registerCompanyId, setRegisterCompanyId] = useState("");
+  const [registerMethod, setRegisterMethod] = useState("mbway");
+  const [registerReference, setRegisterReference] = useState("");
 
   async function loadDashboard() {
     setIsLoading(true);
@@ -69,13 +89,45 @@ export default function PlatformHomePage() {
       const canReviewOperations = Boolean(
         administrator?.permissions.includes("PLATFORM_OPERATION_REQUEST_REVIEW"),
       );
+      const canReadPrices = Boolean(
+        administrator?.permissions.includes("PLATFORM_PRICE_READ"),
+      );
+      const canReadPayments = Boolean(
+        administrator?.permissions.includes("PLATFORM_PAYMENT_READ"),
+      );
+      const canReadSubscriptions = Boolean(
+        administrator?.permissions.includes("PLATFORM_SUBSCRIPTION_READ"),
+      );
+      const canReadFounder = Boolean(
+        administrator?.permissions.includes("PLATFORM_FOUNDER_READ"),
+      );
 
-      const [settings, queue, operations] = await Promise.all([
+      const [
+        settings,
+        queue,
+        operations,
+        prices,
+        history,
+        pendingPayments,
+        commercialSubscriptions,
+        founder,
+      ] = await Promise.all([
         canReadSettings ? platformApi.settings() : Promise.resolve(null),
         canReadQueue ? platformApi.listRegistrations() : Promise.resolve(null),
         canReviewOperations
           ? platformApi.listOperationRequests("pending")
           : Promise.resolve(null),
+        canReadPrices ? platformApi.listPriceBook() : Promise.resolve(null),
+        canReadPrices
+          ? platformApi.listPriceBookHistory()
+          : Promise.resolve(null),
+        canReadPayments
+          ? platformApi.listPayments("submitted")
+          : Promise.resolve(null),
+        canReadSubscriptions
+          ? platformApi.listSubscriptions()
+          : Promise.resolve(null),
+        canReadFounder ? platformApi.getFounderCounter() : Promise.resolve(null),
       ]);
 
       if (settings?.data) {
@@ -83,6 +135,11 @@ export default function PlatformHomePage() {
       }
       setRegistrations(queue?.data ?? []);
       setOperationRequests(operations?.data ?? []);
+      setPriceBook(prices?.data ?? []);
+      setPriceHistory(history?.data ?? []);
+      setPayments(pendingPayments?.data ?? []);
+      setSubscriptions(commercialSubscriptions?.data ?? []);
+      setFounderCounter(founder?.data ?? null);
     } catch (error) {
       const failure = getApiError(error);
       if (failure.status === 401) {
@@ -148,6 +205,27 @@ export default function PlatformHomePage() {
   const canReviewOperations = admin.permissions.includes(
     "PLATFORM_OPERATION_REQUEST_REVIEW",
   );
+  const canReadPrices = admin.permissions.includes("PLATFORM_PRICE_READ");
+  const canUpdatePrices = admin.permissions.includes("PLATFORM_PRICE_UPDATE");
+  const canReadPayments = admin.permissions.includes("PLATFORM_PAYMENT_READ");
+  const canRecordPayments = admin.permissions.includes("PLATFORM_PAYMENT_RECORD");
+  const canReadSubscriptions = admin.permissions.includes(
+    "PLATFORM_SUBSCRIPTION_READ",
+  );
+  const canReadFounder = admin.permissions.includes("PLATFORM_FOUNDER_READ");
+
+  function paymentStatusLabel(status: PlatformPayment["status"]) {
+    if (status === "submitted") {
+      return "Submetido";
+    }
+    if (status === "confirmed") {
+      return "Confirmado";
+    }
+    if (status === "rejected") {
+      return "Rejeitado";
+    }
+    return status;
+  }
 
   return (
     <div className="container py-5">
@@ -437,6 +515,358 @@ export default function PlatformHomePage() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {canReadFounder && founderCounter && (
+        <div className="card mb-4">
+          <div className="card-header">
+            <h2 className="h5 mb-0">Vagas de fundador</h2>
+          </div>
+          <div className="card-body">
+            <p className="mb-0">
+              Usadas: {founderCounter.usedSlots} de {founderCounter.maxSlots}.
+              Restantes: {founderCounter.remainingSlots}.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {canReadPrices && (
+        <div className="card mb-4">
+          <div className="card-header">
+            <h2 className="h5 mb-0">Tabela de preços</h2>
+          </div>
+          <div className="card-body">
+            {priceBook.length === 0 ? (
+              <p className="mb-0">Não há preços activos para mostrar.</p>
+            ) : (
+              <div className="table-responsive">
+                <table className="table align-middle">
+                  <thead>
+                    <tr>
+                      <th>País</th>
+                      <th>Moeda</th>
+                      <th>Fundador</th>
+                      <th>Standard</th>
+                      {canUpdatePrices && <th>Alterar</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {priceBook.map((price) => (
+                      <tr key={price.id}>
+                        <td>{price.country}</td>
+                        <td>{price.currency}</td>
+                        <td>{price.founderAmount}</td>
+                        <td>{price.standardAmount}</td>
+                        {canUpdatePrices && (
+                          <td>
+                            <form
+                              className="d-flex flex-wrap gap-2"
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                void runAction(() =>
+                                  platformApi.updatePriceBook({
+                                    country: price.country,
+                                    founderAmount: Number(
+                                      priceFounder[price.country] ??
+                                        price.founderAmount,
+                                    ),
+                                    standardAmount: Number(
+                                      priceStandard[price.country] ??
+                                        price.standardAmount,
+                                    ),
+                                    reason:
+                                      priceReason[price.country]?.trim() ||
+                                      "Actualização da tabela de preços.",
+                                  }),
+                                );
+                              }}
+                            >
+                              <input
+                                className="form-control form-control-sm"
+                                style={{ width: 90 }}
+                                value={
+                                  priceFounder[price.country] ??
+                                  String(price.founderAmount)
+                                }
+                                onChange={(event) =>
+                                  setPriceFounder((current) => ({
+                                    ...current,
+                                    [price.country]: event.target.value,
+                                  }))
+                                }
+                              />
+                              <input
+                                className="form-control form-control-sm"
+                                style={{ width: 90 }}
+                                value={
+                                  priceStandard[price.country] ??
+                                  String(price.standardAmount)
+                                }
+                                onChange={(event) =>
+                                  setPriceStandard((current) => ({
+                                    ...current,
+                                    [price.country]: event.target.value,
+                                  }))
+                                }
+                              />
+                              <input
+                                className="form-control form-control-sm"
+                                placeholder="Motivo"
+                                value={priceReason[price.country] ?? ""}
+                                onChange={(event) =>
+                                  setPriceReason((current) => ({
+                                    ...current,
+                                    [price.country]: event.target.value,
+                                  }))
+                                }
+                              />
+                              <button
+                                type="submit"
+                                className="btn btn-sm btn-outline-primary"
+                              >
+                                Guardar
+                              </button>
+                            </form>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {priceHistory.length > 0 && (
+              <>
+                <h3 className="h6 mt-4">Histórico da tabela</h3>
+                <div className="table-responsive">
+                  <table className="table align-middle">
+                    <thead>
+                      <tr>
+                        <th>País</th>
+                        <th>Moeda</th>
+                        <th>Fundador</th>
+                        <th>Standard</th>
+                        <th>Estado</th>
+                        <th>Motivo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {priceHistory.map((price) => (
+                        <tr key={price.id}>
+                          <td>{price.country}</td>
+                          <td>{price.currency}</td>
+                          <td>{price.founderAmount}</td>
+                          <td>{price.standardAmount}</td>
+                          <td>{price.active ? "Activa" : "Substituída"}</td>
+                          <td>{displayOrDash(price.reason)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {canReadPayments && (
+        <div className="card mb-4">
+          <div className="card-header">
+            <h2 className="h5 mb-0">Pagamentos pendentes</h2>
+          </div>
+          <div className="card-body">
+            {payments.length === 0 ? (
+              <p className="mb-0">Não há pagamentos submetidos.</p>
+            ) : (
+              <div className="table-responsive">
+                <table className="table align-middle">
+                  <thead>
+                    <tr>
+                      <th>Empresa</th>
+                      <th>Método</th>
+                      <th>Valor</th>
+                      <th>Estado</th>
+                      <th>Referência</th>
+                      {canRecordPayments && <th>Acções</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {payments.map((payment) => (
+                      <tr key={payment.id}>
+                        <td>{payment.companyId}</td>
+                        <td>{payment.method}</td>
+                        <td>
+                          {payment.amount} {payment.currency}
+                        </td>
+                        <td>{paymentStatusLabel(payment.status)}</td>
+                        <td>{displayOrDash(payment.reference)}</td>
+                        {canRecordPayments && (
+                          <td>
+                            <div className="d-flex gap-2">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-success"
+                                onClick={() =>
+                                  void runAction(() =>
+                                    platformApi.confirmPayment(payment.id),
+                                  )
+                                }
+                              >
+                                Confirmar
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-danger"
+                                onClick={() =>
+                                  void runAction(() =>
+                                    platformApi.rejectPayment(payment.id),
+                                  )
+                                }
+                              >
+                                Rejeitar
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {canRecordPayments && (
+              <form
+                className="row g-2 mt-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!registerCompanyId.trim()) {
+                    return;
+                  }
+                  void runAction(() =>
+                    platformApi.registerPayment({
+                      companyId: registerCompanyId.trim(),
+                      method: registerMethod,
+                      reference: registerReference.trim() || undefined,
+                      idempotencyKey: `admin-pay-${registerCompanyId.trim()}-${Date.now()}`,
+                    }),
+                  );
+                }}
+              >
+                <div className="col-12">
+                  <h3 className="h6 mb-0">Registar pagamento recebido</h3>
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label" htmlFor="admin-payment-company">
+                    Empresa
+                  </label>
+                  <input
+                    id="admin-payment-company"
+                    className="form-control"
+                    value={registerCompanyId}
+                    onChange={(event) =>
+                      setRegisterCompanyId(event.target.value)
+                    }
+                    required
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label" htmlFor="admin-payment-method">
+                    Método
+                  </label>
+                  <select
+                    id="admin-payment-method"
+                    className="form-select"
+                    value={registerMethod}
+                    onChange={(event) => setRegisterMethod(event.target.value)}
+                  >
+                    <option value="mbway">MB WAY</option>
+                    <option value="bank_transfer">Transferência bancária</option>
+                    <option value="pix">Pix</option>
+                  </select>
+                </div>
+                <div className="col-md-3">
+                  <label
+                    className="form-label"
+                    htmlFor="admin-payment-reference"
+                  >
+                    Referência
+                  </label>
+                  <input
+                    id="admin-payment-reference"
+                    className="form-control"
+                    value={registerReference}
+                    onChange={(event) =>
+                      setRegisterReference(event.target.value)
+                    }
+                  />
+                </div>
+                <div className="col-md-2 d-flex align-items-end">
+                  <button type="submit" className="btn btn-primary w-100">
+                    Registar e confirmar
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {canReadSubscriptions && (
+        <div className="card mb-4">
+          <div className="card-header">
+            <h2 className="h5 mb-0">Assinaturas</h2>
+          </div>
+          <div className="card-body">
+            {subscriptions.length === 0 ? (
+              <p className="mb-0">Não há assinaturas para mostrar.</p>
+            ) : (
+              <div className="table-responsive">
+                <table className="table align-middle">
+                  <thead>
+                    <tr>
+                      <th>Empresa</th>
+                      <th>Estado</th>
+                      <th>País</th>
+                      <th>Preço acordado</th>
+                      <th>Período</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {subscriptions.map((subscription) => (
+                      <tr key={subscription.id}>
+                        <td>{displayOrDash(subscription.companyName)}</td>
+                        <td>{subscriptionStatusLabel(subscription.status)}</td>
+                        <td>{displayOrDash(subscription.country)}</td>
+                        <td>
+                          {subscription.agreedAmount != null
+                            ? `${subscription.agreedAmount} ${
+                                subscription.currency ?? ""
+                              }`
+                            : "—"}
+                        </td>
+                        <td>
+                          {subscription.currentPeriodStart
+                            ? `${new Date(
+                                subscription.currentPeriodStart,
+                              ).toLocaleDateString("pt-PT")} — ${
+                                subscription.currentPeriodEnd
+                                  ? new Date(
+                                      subscription.currentPeriodEnd,
+                                    ).toLocaleDateString("pt-PT")
+                                  : "—"
+                              }`
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

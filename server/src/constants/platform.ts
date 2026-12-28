@@ -24,6 +24,10 @@ export const PlatformPermission = {
   PLATFORM_FINANCIAL_EXCEPTION: "PLATFORM_FINANCIAL_EXCEPTION",
   PLATFORM_METRICS_READ: "PLATFORM_METRICS_READ",
   PLATFORM_SETTINGS: "PLATFORM_SETTINGS",
+  PLATFORM_PRICE_READ: "PLATFORM_PRICE_READ",
+  PLATFORM_PAYMENT_READ: "PLATFORM_PAYMENT_READ",
+  PLATFORM_SUBSCRIPTION_READ: "PLATFORM_SUBSCRIPTION_READ",
+  PLATFORM_FOUNDER_READ: "PLATFORM_FOUNDER_READ",
 } as const;
 
 export type PlatformPermission =
@@ -57,6 +61,51 @@ export const CURRENT_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = [
   SubscriptionStatus.ACTIVE,
   SubscriptionStatus.PAST_DUE,
 ];
+
+export const PaymentStatus = {
+  SUBMITTED: "submitted",
+  CONFIRMED: "confirmed",
+  REJECTED: "rejected",
+} as const;
+
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
+
+export const PaymentMethod = {
+  PIX: "pix",
+  MBWAY: "mbway",
+  BANK_TRANSFER: "bank_transfer",
+} as const;
+
+export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
+
+export const PriceKind = {
+  FOUNDER: "founder",
+  STANDARD: "standard",
+} as const;
+
+export type PriceKind = (typeof PriceKind)[keyof typeof PriceKind];
+
+export const CommercialCurrency = {
+  EUR: "EUR",
+  BRL: "BRL",
+} as const;
+
+export type CommercialCurrency =
+  (typeof CommercialCurrency)[keyof typeof CommercialCurrency];
+
+export const CommercialCountry = {
+  PT: "PT",
+  BR: "BR",
+} as const;
+
+export type CommercialCountry =
+  (typeof CommercialCountry)[keyof typeof CommercialCountry];
+
+export const PLAN_CODE_BARBEARIA = "barbearia";
+export const FOUNDER_MAX_SLOTS = 5;
+export const GRACE_CALENDAR_DAYS = 3;
+export const INITIAL_FOUNDER_AMOUNT = 49.99;
+export const INITIAL_STANDARD_AMOUNT = 79.99;
 
 export const OperationRequestType = {
   DEACTIVATE: "deactivate",

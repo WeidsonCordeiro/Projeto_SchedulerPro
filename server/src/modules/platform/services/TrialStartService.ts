@@ -75,6 +75,7 @@ class TrialStartService {
         if (current) {
           current.status = SubscriptionStatus.TRIALING;
           current.timezone = company.timezone;
+          current.country = company.country ?? current.country;
           current.trialStartedAt = startedAt;
           current.trialEndsAt = endsAt;
           await current.save({ session });
@@ -85,6 +86,7 @@ class TrialStartService {
                 companyId: company._id,
                 status: SubscriptionStatus.TRIALING,
                 timezone: company.timezone,
+                country: company.country ?? null,
                 trialStartedAt: startedAt,
                 trialEndsAt: endsAt,
                 founder: false,

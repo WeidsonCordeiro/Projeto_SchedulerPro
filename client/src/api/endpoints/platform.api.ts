@@ -41,6 +41,57 @@ export interface PlatformOperationRequest {
   subscriptionStatus: string | null;
 }
 
+export interface PlatformPriceBook {
+  id: string;
+  planCode?: string;
+  country: string;
+  currency: string;
+  founderAmount: number;
+  standardAmount: number;
+  active: boolean;
+  validFrom: string;
+  validTo?: string | null;
+  reason?: string | null;
+}
+
+export interface PlatformPayment {
+  id: string;
+  companyId: string;
+  subscriptionId: string;
+  amount: number;
+  currency: string;
+  method: string;
+  reference: string | null;
+  status: "submitted" | "confirmed" | "rejected";
+  submittedAt: string;
+  confirmedAt: string | null;
+  rejectedAt: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  note: string | null;
+}
+
+export interface PlatformSubscription {
+  id: string;
+  companyId: string;
+  companyName: string | null;
+  country: string | null;
+  status: string;
+  trialEndsAt: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  agreedAmount: number | null;
+  currency: string | null;
+  priceKind: string | null;
+  founder: boolean;
+}
+
+export interface PlatformFounderCounter {
+  usedSlots: number;
+  maxSlots: number;
+  remainingSlots: number;
+}
+
 export interface PlatformRegistration {
   id: string;
   name: string;
@@ -175,6 +226,82 @@ const platformApi = {
       `/platform/registrations/${companyId}/extend-trial`,
       payload,
     );
+    return data;
+  },
+
+  async listPriceBook() {
+    const { data } = await platformClient.get<ApiResponse<PlatformPriceBook[]>>(
+      "/platform/price-book",
+    );
+    return data;
+  },
+
+  async listPriceBookHistory() {
+    const { data } = await platformClient.get<ApiResponse<PlatformPriceBook[]>>(
+      "/platform/price-book/history",
+    );
+    return data;
+  },
+
+  async updatePriceBook(payload: {
+    country: string;
+    founderAmount: number;
+    standardAmount: number;
+    reason: string;
+  }) {
+    const { data } = await platformClient.patch<ApiResponse<PlatformPriceBook>>(
+      "/platform/price-book",
+      payload,
+    );
+    return data;
+  },
+
+  async listSubscriptions() {
+    const { data } = await platformClient.get<
+      ApiResponse<PlatformSubscription[]>
+    >("/platform/subscriptions");
+    return data;
+  },
+
+  async listPayments(status?: string) {
+    const { data } = await platformClient.get<ApiResponse<PlatformPayment[]>>(
+      "/platform/payments",
+      { params: status ? { status } : undefined },
+    );
+    return data;
+  },
+
+  async registerPayment(payload: {
+    companyId: string;
+    method: string;
+    reference?: string;
+    idempotencyKey: string;
+    note?: string;
+  }) {
+    const { data } = await platformClient.post("/platform/payments", payload);
+    return data;
+  },
+
+  async confirmPayment(paymentId: string, note?: string) {
+    const { data } = await platformClient.post(
+      `/platform/payments/${paymentId}/confirm`,
+      note ? { note } : {},
+    );
+    return data;
+  },
+
+  async rejectPayment(paymentId: string, reason?: string) {
+    const { data } = await platformClient.post(
+      `/platform/payments/${paymentId}/reject`,
+      reason ? { reason } : {},
+    );
+    return data;
+  },
+
+  async getFounderCounter() {
+    const { data } = await platformClient.get<
+      ApiResponse<PlatformFounderCounter>
+    >("/platform/founder-counter");
     return data;
   },
 };

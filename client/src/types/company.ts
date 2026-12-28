@@ -44,6 +44,48 @@ export interface UpdateCompanyPayload {
   timezone?: string;
 }
 
+export interface CompanyPayment {
+  id: string;
+  companyId: string;
+  subscriptionId: string;
+  amount: number;
+  currency: string;
+  method: string;
+  reference: string | null;
+  status: "submitted" | "confirmed" | "rejected";
+  submittedAt: string;
+  confirmedAt: string | null;
+  rejectedAt: string | null;
+  administratorId: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  note: string | null;
+}
+
+export interface CompanyBilling {
+  companyId: string;
+  country: string | null;
+  currency: string | null;
+  subscription: {
+    id: string;
+    status: string;
+    trialStartedAt: string | null;
+    trialEndsAt: string | null;
+    currentPeriodStart: string | null;
+    currentPeriodEnd: string | null;
+    graceEndsAt: string | null;
+    agreedAmount: number | null;
+    priceKind: string | null;
+    founder: boolean;
+  };
+  proposal: {
+    founderAmount: number;
+    standardAmount: number;
+    currency: string;
+  } | null;
+  payments: CompanyPayment[];
+}
+
 export interface OperationRequest {
   id: string;
   companyId: string;

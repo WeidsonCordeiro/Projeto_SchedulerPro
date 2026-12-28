@@ -22,6 +22,13 @@ vi.mock("../../api/endpoints/company.api", () => ({
     createOperationRequest: vi.fn(),
     uploadCompanyLogo: vi.fn(),
     removeCompanyLogo: vi.fn(),
+    getBilling: vi.fn().mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: null,
+    }),
+    listPayments: vi.fn(),
+    submitPayment: vi.fn(),
   },
 }));
 

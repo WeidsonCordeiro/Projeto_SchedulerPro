@@ -1,6 +1,9 @@
 import { HydratedDocument, Schema, Types, model } from "mongoose";
 import {
   CURRENT_SUBSCRIPTION_STATUSES,
+  CommercialCountry,
+  CommercialCurrency,
+  PriceKind,
   SubscriptionStatus,
 } from "../../../constants/platform";
 
@@ -8,13 +11,17 @@ export interface ISubscription {
   companyId: Types.ObjectId;
   status: SubscriptionStatus;
   timezone: string;
+  country?: CommercialCountry | null;
   trialStartedAt?: Date | null;
   trialEndsAt?: Date | null;
   billingAnchorDay?: number | null;
+  billingAnchorAt?: Date | null;
   currentPeriodStart?: Date | null;
   currentPeriodEnd?: Date | null;
+  graceEndsAt?: Date | null;
   agreedAmount?: number | null;
-  currency?: string | null;
+  currency?: CommercialCurrency | string | null;
+  priceKind?: PriceKind | null;
   founder: boolean;
   cancellationRequestedAt?: Date | null;
   cancelEffectiveAt?: Date | null;
@@ -47,13 +54,25 @@ const SubscriptionSchema = new Schema<ISubscription>(
       type: String,
       required: true,
     },
+    country: {
+      type: String,
+      enum: Object.values(CommercialCountry),
+      default: null,
+    },
     trialStartedAt: { type: Date, default: null },
     trialEndsAt: { type: Date, default: null },
     billingAnchorDay: { type: Number, default: null },
+    billingAnchorAt: { type: Date, default: null },
     currentPeriodStart: { type: Date, default: null },
     currentPeriodEnd: { type: Date, default: null },
+    graceEndsAt: { type: Date, default: null },
     agreedAmount: { type: Number, default: null },
     currency: { type: String, default: null },
+    priceKind: {
+      type: String,
+      enum: Object.values(PriceKind),
+      default: null,
+    },
     founder: { type: Boolean, default: false },
     cancellationRequestedAt: { type: Date, default: null },
     cancelEffectiveAt: { type: Date, default: null },

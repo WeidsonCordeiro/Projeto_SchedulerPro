@@ -26,6 +26,9 @@ vi.mock("../../api/endpoints/company.api", () => ({
     deleteCompany: vi.fn(),
     uploadCompanyLogo: vi.fn(),
     removeCompanyLogo: vi.fn(),
+    getBilling: vi.fn(),
+    listPayments: vi.fn(),
+    submitPayment: vi.fn(),
   },
 }));
 
@@ -126,6 +129,33 @@ describe("CompanyPage", () => {
       success: true,
       message: "ok",
       data: [],
+    });
+    vi.mocked(companyApi.getBilling).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        companyId: loadedCompany.id,
+        country: "PT",
+        currency: "EUR",
+        subscription: {
+          id: "sub-1",
+          status: "trialing",
+          trialStartedAt: "2026-01-01T00:00:00.000Z",
+          trialEndsAt: "2026-01-31T00:00:00.000Z",
+          currentPeriodStart: null,
+          currentPeriodEnd: null,
+          graceEndsAt: null,
+          agreedAmount: null,
+          priceKind: null,
+          founder: false,
+        },
+        proposal: {
+          founderAmount: 49.99,
+          standardAmount: 79.99,
+          currency: "EUR",
+        },
+        payments: [],
+      },
     });
   });
 
@@ -840,6 +870,61 @@ describe("CompanyPage", () => {
         screen.queryByTestId("company-inactive-notice"),
       ).not.toBeInTheDocument();
     });
+  });
+
+  it("mostra a proposta comercial e o pagamento submetido sem o tratar como confirmado", async () => {
+    vi.mocked(companyApi.getBilling).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        companyId: loadedCompany.id,
+        country: "PT",
+        currency: "EUR",
+        subscription: {
+          id: "sub-1",
+          status: "trialing",
+          trialStartedAt: "2026-01-01T00:00:00.000Z",
+          trialEndsAt: "2026-01-31T00:00:00.000Z",
+          currentPeriodStart: null,
+          currentPeriodEnd: null,
+          graceEndsAt: null,
+          agreedAmount: null,
+          priceKind: null,
+          founder: false,
+        },
+        proposal: {
+          founderAmount: 49.99,
+          standardAmount: 79.99,
+          currency: "EUR",
+        },
+        payments: [
+          {
+            id: "pay-1",
+            companyId: loadedCompany.id,
+            subscriptionId: "sub-1",
+            amount: 49.99,
+            currency: "EUR",
+            method: "mbway",
+            reference: "MBW-1",
+            status: "submitted",
+            submittedAt: "2026-01-10T00:00:00.000Z",
+            confirmedAt: null,
+            rejectedAt: null,
+            administratorId: null,
+            periodStart: null,
+            periodEnd: null,
+            note: null,
+          },
+        ],
+      },
+    });
+
+    renderPage("OWNER");
+
+    expect(await screen.findByText("Assinatura e pagamentos")).toBeInTheDocument();
+    expect(screen.getAllByText("Submetido").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Confirmado")).not.toBeInTheDocument();
+    expect(screen.getByText(/Proposta:/)).toBeInTheDocument();
   });
 
   describe("responsive markup", () => {

@@ -8,7 +8,12 @@ import DestructiveConfirmModal from "../../components/common/DestructiveConfirmM
 import { getCompanyAbilities } from "../../config/companyPermissions";
 import { useAppDispatch, useAppSelector } from "../../store";
 import { commitCompanyToStore } from "../../store/companySessionSync";
-import type { Company, OperationRequest } from "../../types/company";
+import type {
+  Company,
+  CompanyBilling,
+  CompanyPayment,
+  OperationRequest,
+} from "../../types/company";
 import AutoDismissAlert from "../../components/common/AutoDismissAlert";
 import PageHeader from "../../components/common/PageHeader";
 import ErrorState from "../../components/common/ErrorState";
@@ -44,6 +49,68 @@ function CompanyReadOnlyProfile({ company }: { company: Company }) {
 const COMPANY_DELETED_LOGIN_MESSAGE =
   "Empresa eliminada com sucesso. A sua sessão foi encerrada.";
 
+function formatCommercialAmount(
+  amount: number | null | undefined,
+  currency: string | null | undefined,
+) {
+  if (amount == null || !currency) {
+    return "—";
+  }
+  return new Intl.NumberFormat(currency === "BRL" ? "pt-BR" : "pt-PT", {
+    style: "currency",
+    currency,
+  }).format(amount);
+}
+
+function formatCommercialDate(value: string | null | undefined) {
+  if (!value) {
+    return "—";
+  }
+  return new Date(value).toLocaleString("pt-PT");
+}
+
+function subscriptionStatusLabel(status: string | null | undefined) {
+  if (status === "trialing") {
+    return "Período experimental";
+  }
+  if (status === "active") {
+    return "Activa";
+  }
+  if (status === "past_due") {
+    return "Em atraso";
+  }
+  if (status === "cancelled") {
+    return "Cancelada";
+  }
+  return status || "—";
+}
+
+function paymentStatusLabel(status: CompanyPayment["status"]) {
+  if (status === "submitted") {
+    return "Submetido";
+  }
+  if (status === "confirmed") {
+    return "Confirmado";
+  }
+  if (status === "rejected") {
+    return "Rejeitado";
+  }
+  return status;
+}
+
+function paymentMethodLabel(method: string) {
+  if (method === "pix") {
+    return "Pix";
+  }
+  if (method === "mbway") {
+    return "MB WAY";
+  }
+  if (method === "bank_transfer") {
+    return "Transferência bancária";
+  }
+  return method;
+}
+
 function operationRequestStatusLabel(status: OperationRequest["status"]) {
   if (status === "pending") {
     return "Pendente";
@@ -61,8 +128,14 @@ export default function CompanyPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.auth.user);
-  const { canView, canUpdate, canActivate, canDeactivate, canDelete } =
-    getCompanyAbilities(user?.role ?? null);
+  const {
+    canView,
+    canUpdate,
+    canActivate,
+    canDeactivate,
+    canDelete,
+    canManageBilling,
+  } = getCompanyAbilities(user?.role ?? null);
 
   const [company, setCompanyData] = useState<Company | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -86,6 +159,11 @@ export default function CompanyPage() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [billing, setBilling] = useState<CompanyBilling | null>(null);
+  const [billingError, setBillingError] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentSubmitting, setPaymentSubmitting] = useState(false);
 
   useEffect(() => {
     if (!copyMessage) {
@@ -128,13 +206,26 @@ export default function CompanyPage() {
       } else {
         setOperationRequests([]);
       }
+      if (canManageBilling) {
+        try {
+          const commercial = await companyApi.getBilling(loaded.id);
+          setBilling(commercial.data ?? null);
+          setBillingError(null);
+        } catch (error) {
+          setBilling(null);
+          setBillingError(getFriendlyErrorMessage(getApiError(error)));
+        }
+      } else {
+        setBilling(null);
+        setBillingError(null);
+      }
     } catch (error) {
       const failure = getApiError(error);
       setLoadError(getFriendlyErrorMessage(failure));
     } finally {
       setIsLoading(false);
     }
-  }, [canActivate, dispatch]);
+  }, [canActivate, canManageBilling, dispatch]);
 
   useEffect(() => {
     if (!canView) {
@@ -285,6 +376,30 @@ export default function CompanyPage() {
     }
   }
 
+  async function handleSubmitPayment() {
+    if (!company || !paymentMethod) {
+      return;
+    }
+    setPaymentSubmitting(true);
+    setBillingError(null);
+    try {
+      await companyApi.submitPayment(company.id, {
+        method: paymentMethod,
+        reference: paymentReference.trim() || undefined,
+        idempotencyKey: `pay-${company.id}-${Date.now()}`,
+      });
+      setSuccessMessage(
+        "Pagamento submetido. Aguarda confirmação do administrador global.",
+      );
+      setPaymentReference("");
+      await loadCompany();
+    } catch (error) {
+      setBillingError(getFriendlyErrorMessage(getApiError(error)));
+    } finally {
+      setPaymentSubmitting(false);
+    }
+  }
+
   if (!canView) {
     return (
       <section>
@@ -323,6 +438,188 @@ export default function CompanyPage() {
 
       {!isLoading && !loadError && company && (
         <>
+          {canManageBilling && (
+            <div className="card mb-4">
+              <div className="card-header">
+                <h2 className="h5 mb-0">Assinatura e pagamentos</h2>
+              </div>
+              <div className="card-body">
+                {billingError && (
+                  <div className="alert alert-warning" role="alert">
+                    {billingError}
+                  </div>
+                )}
+                {billing && (
+                  <>
+                    <dl className="row">
+                      <dt className="col-sm-4">Estado da assinatura</dt>
+                      <dd className="col-sm-8">
+                        {subscriptionStatusLabel(billing.subscription.status)}
+                      </dd>
+                      <dt className="col-sm-4">Fim do período experimental</dt>
+                      <dd className="col-sm-8">
+                        {formatCommercialDate(billing.subscription.trialEndsAt)}
+                      </dd>
+                      <dt className="col-sm-4">Preço</dt>
+                      <dd className="col-sm-8">
+                        {billing.subscription.agreedAmount != null
+                          ? `${formatCommercialAmount(
+                              billing.subscription.agreedAmount,
+                              billing.currency,
+                            )} (${
+                              billing.subscription.priceKind === "founder"
+                                ? "fundador"
+                                : "standard"
+                            })`
+                          : billing.proposal
+                            ? `Proposta: fundador ${formatCommercialAmount(
+                                billing.proposal.founderAmount,
+                                billing.proposal.currency,
+                              )} / standard ${formatCommercialAmount(
+                                billing.proposal.standardAmount,
+                                billing.proposal.currency,
+                              )}`
+                            : "—"}
+                      </dd>
+                      <dt className="col-sm-4">Moeda</dt>
+                      <dd className="col-sm-8">{billing.currency ?? "—"}</dd>
+                      <dt className="col-sm-4">Período pago</dt>
+                      <dd className="col-sm-8">
+                        {formatCommercialDate(
+                          billing.subscription.currentPeriodStart,
+                        )}{" "}
+                        —{" "}
+                        {formatCommercialDate(
+                          billing.subscription.currentPeriodEnd,
+                        )}
+                      </dd>
+                      <dt className="col-sm-4">Vencimento</dt>
+                      <dd className="col-sm-8">
+                        {formatCommercialDate(
+                          billing.subscription.currentPeriodEnd ??
+                            billing.subscription.trialEndsAt,
+                        )}
+                      </dd>
+                    </dl>
+
+                    <h3 className="h6">Histórico de pagamentos</h3>
+                    {billing.payments.length === 0 ? (
+                      <p className="text-muted">Ainda não há pagamentos.</p>
+                    ) : (
+                      <div className="table-responsive mb-3">
+                        <table className="table align-middle">
+                          <thead>
+                            <tr>
+                              <th>Estado</th>
+                              <th>Método</th>
+                              <th>Valor</th>
+                              <th>Submetido</th>
+                              <th>Período</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {billing.payments.map((payment) => (
+                              <tr key={payment.id}>
+                                <td>{paymentStatusLabel(payment.status)}</td>
+                                <td>{paymentMethodLabel(payment.method)}</td>
+                                <td>
+                                  {formatCommercialAmount(
+                                    payment.amount,
+                                    payment.currency,
+                                  )}
+                                </td>
+                                <td>
+                                  {formatCommercialDate(payment.submittedAt)}
+                                </td>
+                                <td>
+                                  {payment.status === "confirmed"
+                                    ? `${formatCommercialDate(
+                                        payment.periodStart,
+                                      )} — ${formatCommercialDate(
+                                        payment.periodEnd,
+                                      )}`
+                                    : "—"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    <form
+                      className="row g-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void handleSubmitPayment();
+                      }}
+                    >
+                      <div className="col-md-4">
+                        <label className="form-label" htmlFor="payment-method">
+                          Método
+                        </label>
+                        <select
+                          id="payment-method"
+                          className="form-select"
+                          value={paymentMethod}
+                          onChange={(event) =>
+                            setPaymentMethod(event.target.value)
+                          }
+                          required
+                        >
+                          <option value="">Seleccione</option>
+                          {billing.country === "BR" ? (
+                            <option value="pix">Pix</option>
+                          ) : (
+                            <>
+                              <option value="mbway">MB WAY</option>
+                              <option value="bank_transfer">
+                                Transferência bancária
+                              </option>
+                            </>
+                          )}
+                        </select>
+                      </div>
+                      <div className="col-md-5">
+                        <label
+                          className="form-label"
+                          htmlFor="payment-reference"
+                        >
+                          Referência ou comprovativo
+                        </label>
+                        <input
+                          id="payment-reference"
+                          className="form-control"
+                          value={paymentReference}
+                          onChange={(event) =>
+                            setPaymentReference(event.target.value)
+                          }
+                          maxLength={200}
+                        />
+                      </div>
+                      <div className="col-md-3 d-flex align-items-end">
+                        <button
+                          type="submit"
+                          className="btn btn-primary w-100"
+                          disabled={paymentSubmitting}
+                        >
+                          {paymentSubmitting
+                            ? "A submeter..."
+                            : "Submeter pagamento"}
+                        </button>
+                      </div>
+                    </form>
+                    <p className="form-text mb-0">
+                      O pagamento fica submetido até à confirmação do
+                      administrador global. O valor e a moeda são definidos pelo
+                      sistema.
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="card mb-4">
             <div className="card-header">
               <h2 className="h5 mb-0">Informações da empresa</h2>

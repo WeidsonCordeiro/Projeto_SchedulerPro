@@ -66,6 +66,30 @@ export const HttpMessages = {
   PLATFORM_REGISTRATION_DECISION_REFUSED:
     "A decisão sobre o registo foi recusada.",
   PLATFORM_TRIAL_EXTENSION_REFUSED: "A extensão do teste foi recusada.",
+  PRICE_BOOK_FOUND: "Tabela de preços encontrada.",
+  PRICE_BOOK_UPDATED: "Tabela de preços actualizada.",
+  PRICE_BOOK_UNAVAILABLE:
+    "Não existe preço activo para o país comercial da empresa.",
+  PRICE_BOOK_INVALID: "A alteração da tabela de preços foi recusada.",
+  SUBSCRIPTIONS_FOUND: "Assinaturas encontradas.",
+  SUBSCRIPTION_FOUND: "Assinatura encontrada.",
+  BILLING_FOUND: "Informação comercial encontrada.",
+  PAYMENTS_FOUND: "Pagamentos encontrados.",
+  PAYMENT_SUBMITTED: "Pagamento submetido.",
+  PAYMENT_CONFIRMED: "Pagamento confirmado.",
+  PAYMENT_REJECTED: "Pagamento rejeitado.",
+  PAYMENT_NOT_FOUND: "Pagamento não encontrado.",
+  PAYMENT_INVALID: "O pagamento não é válido.",
+  PAYMENT_METHOD_INVALID: "O método de pagamento não é válido para o país da empresa.",
+  PAYMENT_PENDING_EXISTS: "Já existe um pagamento submetido a aguardar decisão.",
+  PAYMENT_IDEMPOTENCY_CONFLICT:
+    "A chave de idempotência já foi usada com dados diferentes.",
+  PAYMENT_CONFIRMATION_REFUSED: "A confirmação do pagamento foi recusada.",
+  PAYMENT_REJECTION_REFUSED: "A rejeição do pagamento foi recusada.",
+  FOUNDER_COUNTER_FOUND: "Vagas de fundador encontradas.",
+  COMMERCIAL_DATA_MISSING:
+    "A empresa não tem dados comerciais suficientes para esta operação.",
+  CURRENCY_MISMATCH: "A moeda do pedido não corresponde à moeda comercial da empresa.",
   COUNTRY_INVALID: "O país deve ser PT ou BR.",
   REGISTER_PENDING_EMAIL:
     "Conta criada. Confirme o e-mail para continuar.",

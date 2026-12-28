@@ -3,6 +3,7 @@ import { body } from "express-validator";
 import PlatformAuthController from "../controllers/PlatformAuthController";
 import PlatformRegistrationController from "../controllers/PlatformRegistrationController";
 import PlatformOperationRequestController from "../controllers/PlatformOperationRequestController";
+import PlatformCommercialController from "../controllers/PlatformCommercialController";
 import { validateRequest } from "../../../middlewares/validation.middleware";
 import { validateObjectId } from "../../../middlewares/object-id.middleware";
 import RequirePlatformAdminMiddleware from "../../../middlewares/require-platform-admin.middleware";
@@ -12,6 +13,13 @@ import {
   decideOperationRequestValidator,
   listOperationRequestsValidator,
 } from "../validators/operation-request-decision.validator";
+import {
+  confirmPaymentValidator,
+  listPaymentsValidator,
+  registerPaymentValidator,
+  rejectPaymentValidator,
+  updatePriceBookValidator,
+} from "../validators/commercial.validator";
 
 const router = Router();
 
@@ -178,6 +186,99 @@ router.post(
   body("reason").isString().trim().notEmpty(),
   validateRequest,
   PlatformRegistrationController.extendTrial,
+);
+
+router.get(
+  "/price-book",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_PRICE_READ,
+  ),
+  PlatformCommercialController.listPriceBook,
+);
+
+router.get(
+  "/price-book/history",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_PRICE_READ,
+  ),
+  PlatformCommercialController.listPriceBookHistory,
+);
+
+router.patch(
+  "/price-book",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_PRICE_UPDATE,
+  ),
+  updatePriceBookValidator,
+  validateRequest,
+  PlatformCommercialController.updatePriceBook,
+);
+
+router.get(
+  "/subscriptions",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_SUBSCRIPTION_READ,
+  ),
+  PlatformCommercialController.listSubscriptions,
+);
+
+router.get(
+  "/payments",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_PAYMENT_READ,
+  ),
+  listPaymentsValidator,
+  validateRequest,
+  PlatformCommercialController.listPayments,
+);
+
+router.post(
+  "/payments",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_PAYMENT_RECORD,
+  ),
+  registerPaymentValidator,
+  validateRequest,
+  PlatformCommercialController.registerPayment,
+);
+
+router.post(
+  "/payments/:paymentId/confirm",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_PAYMENT_RECORD,
+  ),
+  validateObjectId("paymentId"),
+  confirmPaymentValidator,
+  validateRequest,
+  PlatformCommercialController.confirmPayment,
+);
+
+router.post(
+  "/payments/:paymentId/reject",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_PAYMENT_RECORD,
+  ),
+  validateObjectId("paymentId"),
+  rejectPaymentValidator,
+  validateRequest,
+  PlatformCommercialController.rejectPayment,
+);
+
+router.get(
+  "/founder-counter",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_FOUNDER_READ,
+  ),
+  PlatformCommercialController.getFounderCounter,
 );
 
 export default router;

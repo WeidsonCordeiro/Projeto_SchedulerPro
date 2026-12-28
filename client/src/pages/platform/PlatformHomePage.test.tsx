@@ -19,6 +19,15 @@ vi.mock("../../api/endpoints/platform.api", () => ({
     rejectRegistration: vi.fn(),
     reconsiderRegistration: vi.fn(),
     extendTrial: vi.fn(),
+    listPriceBook: vi.fn(),
+    listPriceBookHistory: vi.fn(),
+    updatePriceBook: vi.fn(),
+    listSubscriptions: vi.fn(),
+    listPayments: vi.fn(),
+    confirmPayment: vi.fn(),
+    registerPayment: vi.fn(),
+    rejectPayment: vi.fn(),
+    getFounderCounter: vi.fn(),
   },
 }));
 
@@ -354,6 +363,135 @@ describe("PlatformHomePage", () => {
     expect(
       await screen.findByText("Sessão administrativa de admin@example.com."),
     ).toBeInTheDocument();
+  });
+
+  it("mostra pagamentos submetidos e permite confirmar", async () => {
+    vi.mocked(platformApi.me).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        id: "admin-1",
+        email: "admin@example.com",
+        status: "active",
+        permissions: [
+          "PLATFORM_PAYMENT_READ",
+          "PLATFORM_PAYMENT_RECORD",
+        ],
+      },
+    });
+    vi.mocked(platformApi.listPayments).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [
+        {
+          id: "pay-1",
+          companyId: "company-1",
+          subscriptionId: "sub-1",
+          amount: 49.99,
+          currency: "EUR",
+          method: "mbway",
+          reference: "MBW-1",
+          status: "submitted",
+          submittedAt: "2026-01-10T00:00:00.000Z",
+          confirmedAt: null,
+          rejectedAt: null,
+          periodStart: null,
+          periodEnd: null,
+          note: null,
+        },
+      ],
+    });
+    vi.mocked(platformApi.confirmPayment).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {},
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Pagamentos pendentes")).toBeInTheDocument();
+    expect(screen.getByText("Submetido")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => {
+      expect(platformApi.confirmPayment).toHaveBeenCalledWith("pay-1");
+    });
+  });
+
+  it("mostra o histórico da tabela e permite registar um pagamento recebido", async () => {
+    vi.mocked(platformApi.me).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        id: "admin-1",
+        email: "admin@example.com",
+        status: "active",
+        permissions: [
+          "PLATFORM_PRICE_READ",
+          "PLATFORM_PAYMENT_READ",
+          "PLATFORM_PAYMENT_RECORD",
+        ],
+      },
+    });
+    vi.mocked(platformApi.listPriceBook).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [
+        {
+          id: "price-pt",
+          country: "PT",
+          currency: "EUR",
+          founderAmount: 49.99,
+          standardAmount: 79.99,
+          active: true,
+          validFrom: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+    vi.mocked(platformApi.listPriceBookHistory).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [
+        {
+          id: "price-pt",
+          country: "PT",
+          currency: "EUR",
+          founderAmount: 49.99,
+          standardAmount: 79.99,
+          active: true,
+          validFrom: "2026-01-01T00:00:00.000Z",
+          reason: "Tabela inicial aprovada.",
+        },
+      ],
+    });
+    vi.mocked(platformApi.listPayments).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [],
+    });
+    vi.mocked(platformApi.registerPayment).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {},
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Histórico da tabela")).toBeInTheDocument();
+    expect(screen.getByText("Tabela inicial aprovada.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Empresa"), {
+      target: { value: "company-1" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Registar e confirmar" }),
+    );
+    await waitFor(() => {
+      expect(platformApi.registerPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          companyId: "company-1",
+          method: "mbway",
+        }),
+      );
+    });
   });
 
   it("mostra falha de rede e permite nova tentativa", async () => {

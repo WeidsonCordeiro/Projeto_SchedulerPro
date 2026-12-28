@@ -20,6 +20,8 @@ import { validateObjectId } from "../../../middlewares/object-id.middleware";
 import { updateCompanyValidator } from "../validators/update-company.validator";
 import { createOperationRequestValidator } from "../validators/operation-request.validator";
 import CompanyOperationRequestController from "../controllers/CompanyOperationRequestController";
+import CompanyBillingController from "../controllers/CompanyBillingController";
+import { submitPaymentValidator } from "../validators/payment.validator";
 import { validateRequest } from "../../../middlewares/validation.middleware";
 import { uploadSingleImage } from "../../../providers/images/imageUpload.middleware";
 import RequireOperationalCompanyMiddleware from "../../../middlewares/require-operational-company.middleware";
@@ -62,6 +64,35 @@ router.delete(
   PasswordChangeMiddleware.requirePasswordChangeCompleted,
   hasPermission(Permission.COMPANY_DELETE),
   CompanyController.delete,
+);
+
+router.get(
+  "/:id/billing",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_BILLING_READ),
+  CompanyBillingController.getBilling,
+);
+
+router.get(
+  "/:id/payments",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_BILLING_READ),
+  CompanyBillingController.listPayments,
+);
+
+router.post(
+  "/:id/payments",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_PAYMENT_SUBMIT),
+  submitPaymentValidator,
+  validateRequest,
+  CompanyBillingController.submitPayment,
 );
 
 router.get(

@@ -10,6 +10,7 @@ import {
   TRIAL_EXTENSION_MAX_DAYS_TOTAL,
 } from "../../../utils/civil-time";
 import PlatformAuditService from "./PlatformAuditService";
+import SubscriptionService from "./SubscriptionService";
 
 class TrialExtensionService {
   public async extend(input: {
@@ -128,12 +129,8 @@ class TrialExtensionService {
     };
   }
 
-  /**
-   * A Fase 4 introduz pagamentos confirmados. Até lá não existe
-   * modelo Payment, pelo que nenhum pagamento confirmado pode existir.
-   */
-  private async hasConfirmedPayment(_companyId: string): Promise<boolean> {
-    return false;
+  private async hasConfirmedPayment(companyId: string): Promise<boolean> {
+    return SubscriptionService.hasConfirmedPayment(companyId);
   }
 }
 

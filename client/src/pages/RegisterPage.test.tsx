@@ -234,11 +234,19 @@ describe("RegisterPage", () => {
   });
 
   it("calls register with the selected IANA timezone in the payload", async () => {
-    vi.mocked(authApi.register).mockResolvedValue({
-      success: true,
-      message: "ok",
-      data: { email: "owner@example.com" },
-    });
+    let finishRegister:
+      | ((value: {
+          success: true;
+          message: string;
+          data: { email: string };
+        }) => void)
+      | undefined;
+    vi.mocked(authApi.register).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishRegister = resolve;
+        }),
+    );
 
     const store = makeStore();
     renderPage(store);
@@ -266,6 +274,12 @@ describe("RegisterPage", () => {
     expect(payload.company.timezone).not.toMatch(/^\(UTC/);
     expect(companyApi.getCompany).not.toHaveBeenCalled();
     expect(store.getState().auth.isAuthenticated).toBe(false);
+
+    finishRegister?.({
+      success: true,
+      message: "ok",
+      data: { email: "owner@example.com" },
+    });
     expect(
       await screen.findByRole("heading", { name: /confirme o seu e-mail/i }),
     ).toBeInTheDocument();

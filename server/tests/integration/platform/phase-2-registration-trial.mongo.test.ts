@@ -28,6 +28,9 @@ import PlatformInitialAdmin from "../../../src/modules/platform/models/PlatformI
 import PlatformSession from "../../../src/modules/platform/models/PlatformSession.model";
 import PlatformSettings from "../../../src/modules/platform/models/PlatformSettings.model";
 import PlatformNotification from "../../../src/modules/platform/models/PlatformNotification.model";
+import PriceBook from "../../../src/modules/platform/models/PriceBook.model";
+import Payment from "../../../src/modules/platform/models/Payment.model";
+import PriceBookService from "../../../src/modules/platform/services/PriceBookService";
 import PlatformInitialAdminService from "../../../src/modules/platform/services/PlatformInitialAdminService";
 import PlatformSettingsService from "../../../src/modules/platform/services/PlatformSettingsService";
 import TrialStartService from "../../../src/modules/platform/services/TrialStartService";
@@ -38,10 +41,12 @@ import ResendProvider from "../../../src/providers/mail/ResendProvider";
 import { TokenType } from "../../../src/constants/token-type";
 import { Role } from "../../../src/constants/roles";
 import { env } from "../../../src/config/env";
+import { ALL_PLATFORM_PERMISSIONS } from "../../../src/constants/platform";
 import { DateTime } from "luxon";
 import jwt from "jsonwebtoken";
 
 let replSet: MongoMemoryReplSet | undefined;
+let adminSession: { cookies: string[]; secret: string } | undefined;
 
 async function connectTestDatabase(): Promise<void> {
   replSet = await MongoMemoryReplSet.create({
@@ -134,6 +139,8 @@ async function loginOwner(email: string) {
 describe("fase 2: registo, aprovação e trial", () => {
   beforeAll(async () => {
     await connectTestDatabase();
+    await PlatformSettingsService.getOrCreate();
+    adminSession = await createActivatedAdmin();
   }, 180_000);
 
   afterAll(async () => {
@@ -150,14 +157,17 @@ describe("fase 2: registo, aprovação e trial", () => {
       Session.deleteMany({}),
       Subscription.deleteMany({}),
       PlatformAudit.deleteMany({}),
-      PlatformAdministrator.deleteMany({}),
-      PlatformActivationToken.deleteMany({}),
-      PlatformInitialAdmin.deleteMany({}),
-      PlatformSession.deleteMany({}),
       PlatformSettings.deleteMany({}),
       PlatformNotification.deleteMany({}),
+      PriceBook.deleteMany({}),
+      Payment.deleteMany({}),
     ]);
     await PlatformSettingsService.getOrCreate();
+    await PriceBookService.ensureInitialCatalog();
+    await PlatformAdministrator.updateOne(
+      { email: env.platform.INITIAL_ADMIN_EMAIL },
+      { permissions: ALL_PLATFORM_PERMISSIONS },
+    );
   });
 
   it("cria empresa inactiva e OWNER sem sessão nem cookies", async () => {
@@ -214,7 +224,7 @@ describe("fase 2: registo, aprovação e trial", () => {
   });
 
   it("inicia o trial depois da aprovação e da confirmação", async () => {
-    const admin = await createActivatedAdmin();
+    const admin = adminSession!;
     await registerCompany("aprovado");
     const token = await verificationTokenFor("owner-aprovado@example.com");
     await request(app).get("/api/auth/verify-email").query({ token });
@@ -327,7 +337,7 @@ describe("fase 2: registo, aprovação e trial", () => {
   });
 
   it("recusa aprovação a utilizador tenant e a administrador sem permissão", async () => {
-    const admin = await createActivatedAdmin();
+    const admin = adminSession!;
     await registerCompany("authz");
     const company = await Company.findOne({ name: "empresa-authz" });
 
@@ -354,7 +364,7 @@ describe("fase 2: registo, aprovação e trial", () => {
   });
 
   it("protege aprovações concorrentes e rejeição sem iniciar o trial", async () => {
-    const admin = await createActivatedAdmin();
+    const admin = adminSession!;
     await registerCompany("conc");
     const token = await verificationTokenFor("owner-conc@example.com");
     await request(app).get("/api/auth/verify-email").query({ token });
@@ -390,7 +400,7 @@ describe("fase 2: registo, aprovação e trial", () => {
   });
 
   it("estende o trial até 15 dias e recusa ultrapassar o tecto acumulado", async () => {
-    const admin = await createActivatedAdmin();
+    const admin = adminSession!;
     await PlatformSettings.updateOne(
       { key: "global" },
       { requireCompanyApproval: false },
@@ -419,6 +429,47 @@ describe("fase 2: registo, aprovação e trial", () => {
       .set("Cookie", admin.cookies)
       .send({ days: 1, reason: "Acima do tecto" });
     expect(third.status).toBe(409);
+  });
+
+  it("recusa o registo público quando não há preço activo para o país", async () => {
+    await PriceBook.updateMany({ country: "PT" }, { active: false });
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send(registerPayload("sem-preco"));
+    expect(response.status).toBe(409);
+  });
+
+  it("recusa extensão de trial depois de um pagamento confirmado", async () => {
+    const admin = adminSession!;
+    await registerCompany("pago");
+    const token = await verificationTokenFor("owner-pago@example.com");
+    await request(app).get("/api/auth/verify-email").query({ token });
+    const company = await Company.findOne({ name: "empresa-pago" });
+    await request(app)
+      .post(`/api/platform/registrations/${company!._id.toString()}/approve`)
+      .set("Cookie", admin.cookies);
+    const login = await AuthService.login({
+      email: "owner-pago@example.com",
+      password: "password123",
+    });
+    const ownerCookies = [
+      `accessToken=${login.tokens.accessToken}`,
+      `refreshToken=${login.tokens.refreshToken}`,
+    ];
+    const submitted = await request(app)
+      .post(`/api/companies/${company!._id.toString()}/payments`)
+      .set("Cookie", ownerCookies)
+      .send({ method: "mbway", idempotencyKey: "pay-phase2-extend" });
+    await request(app)
+      .post(`/api/platform/payments/${submitted.body.data.id}/confirm`)
+      .set("Cookie", admin.cookies)
+      .send({});
+
+    const refused = await request(app)
+      .post(`/api/platform/registrations/${company!._id.toString()}/extend-trial`)
+      .set("Cookie", admin.cookies)
+      .send({ days: 5, reason: "Depois do pagamento" });
+    expect(refused.status).toBe(409);
   });
 
   it("responde ao reenvio com a mesma mensagem e não enumera contas", async () => {
@@ -566,7 +617,7 @@ describe("fase 2: registo, aprovação e trial", () => {
   });
 
   it("inicia o trial quando a aprovação ocorre antes da confirmação", async () => {
-    const admin = await createActivatedAdmin();
+    const admin = adminSession!;
     await registerCompany("ordem");
     const company = await Company.findOne({ name: "empresa-ordem" });
 
@@ -589,7 +640,7 @@ describe("fase 2: registo, aprovação e trial", () => {
   });
 
   it("rejeita, impede o trial e permite reconsiderar depois da confirmação", async () => {
-    const admin = await createActivatedAdmin();
+    const admin = adminSession!;
     await registerCompany("reconsider");
     const token = await verificationTokenFor("owner-reconsider@example.com");
     await request(app).get("/api/auth/verify-email").query({ token });
@@ -613,7 +664,7 @@ describe("fase 2: registo, aprovação e trial", () => {
   });
 
   it("em aprovação e rejeição simultâneas aplica uma só transição", async () => {
-    const admin = await createActivatedAdmin();
+    const admin = adminSession!;
     await registerCompany("corrida-decisao");
     const company = await Company.findOne({ name: "empresa-corrida-decisao" });
 
@@ -635,7 +686,7 @@ describe("fase 2: registo, aprovação e trial", () => {
   });
 
   it("impede o OWNER de activar empresa nova antes do trial", async () => {
-    const admin = await createActivatedAdmin();
+    const admin = adminSession!;
     await registerCompany("bypass-pending");
     const pendingLoginBlocked = await loginOwner("owner-bypass-pending@example.com");
     expect(pendingLoginBlocked.status).toBe(403);
@@ -704,7 +755,7 @@ describe("fase 2: registo, aprovação e trial", () => {
   });
 
   it("activa no trial, não duplica a assinatura e preserva o lifecycle posterior", async () => {
-    const admin = await createActivatedAdmin();
+    const admin = adminSession!;
     await registerCompany("lifecycle");
     const token = await verificationTokenFor("owner-lifecycle@example.com");
     await request(app).get("/api/auth/verify-email").query({ token });
@@ -845,7 +896,7 @@ describe("fase 2: registo, aprovação e trial", () => {
   });
 
   it("recusa ObjectId inválido nas rotas de decisão e extensão", async () => {
-    const admin = await createActivatedAdmin();
+    const admin = adminSession!;
     const routes = [
       "/api/platform/registrations/not-an-id/approve",
       "/api/platform/registrations/not-an-id/reject",
