@@ -23,6 +23,7 @@ vi.mock("../../../src/modules/notifications/services/NotificationDispatcher", ()
 }));
 
 import Company from "../../../src/modules/companies/models/Company.model";
+import { entitleCompanyForTests } from "../../helpers/entitle-company";
 import User from "../../../src/modules/users/models/User.model";
 import Client from "../../../src/modules/Clients/models/Client.model";
 import Service from "../../../src/modules/services/models/Service.model";
@@ -74,6 +75,7 @@ async function seedTenant(suffix: string): Promise<TenantSeed> {
   });
 
   const companyId = company._id.toString();
+  await entitleCompanyForTests(companyId, company.timezone);
 
   const employee = await User.create({
     name: "Employee",

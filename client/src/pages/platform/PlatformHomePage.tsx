@@ -16,6 +16,29 @@ function displayOrDash(value: string | null | undefined) {
   return trimmed ? trimmed : "—";
 }
 
+const ACCESS_REASON_LABELS: Record<string, string> = {
+  COMPANY_NOT_FOUND: "empresa inexistente ou eliminada",
+  LEGACY_COMMERCIAL_DATA_MISSING: "dados comerciais em falta",
+  REGISTRATION_PENDING: "registo pendente de aprovação",
+  REGISTRATION_REJECTED: "registo rejeitado",
+  EMAIL_NOT_VERIFIED: "e-mail por confirmar",
+  USER_INACTIVE: "utilizador inactivo",
+  USER_SUSPENDED_BY_COMPANY: "utilizador suspenso pela desactivação da empresa",
+  ADMIN_SUSPENSION: "suspensão administrativa",
+  OPERATIONAL_DEACTIVATION: "desactivação operacional",
+  SUBSCRIPTION_CANCELLED: "cancelamento comercial",
+  TRIAL_EXPIRED: "teste expirado",
+  FINANCIAL_SUSPENSION: "suspensão financeira",
+  NO_ACTIVE_ENTITLEMENT: "sem direito comercial vigente",
+};
+
+function accessReasonLabel(reason: string | null | undefined) {
+  if (!reason) {
+    return "sem motivo";
+  }
+  return ACCESS_REASON_LABELS[reason] ?? reason;
+}
+
 function subscriptionStatusLabel(status: string | null | undefined) {
   if (!status) {
     return "—";
@@ -66,6 +89,28 @@ export default function PlatformHomePage() {
   const [priceStandard, setPriceStandard] = useState<Record<string, string>>(
     {},
   );
+  const [accessCompanyId, setAccessCompanyId] = useState("");
+  const [accessReason, setAccessReason] = useState("");
+  const [exceptionDays, setExceptionDays] = useState("7");
+  const [accessSummary, setAccessSummary] = useState<string | null>(null);
+  const [suspensionHistory, setSuspensionHistory] = useState<
+    Array<{
+      id: string;
+      reason: string;
+      startedAt: string;
+      endedAt: string | null;
+      active: boolean;
+    }>
+  >([]);
+  const [exceptionHistory, setExceptionHistory] = useState<
+    Array<{
+      id: string;
+      reason: string;
+      startsAt: string;
+      expiresAt: string;
+      valid: boolean;
+    }>
+  >([]);
   const [registerCompanyId, setRegisterCompanyId] = useState("");
   const [registerMethod, setRegisterMethod] = useState("mbway");
   const [registerReference, setRegisterReference] = useState("");
@@ -171,6 +216,28 @@ export default function PlatformHomePage() {
     }
   }
 
+  async function loadAccessPanel(companyId: string) {
+    const [response, suspensions, exceptions] = await Promise.all([
+      platformApi.getCompanyAccess(companyId),
+      platformApi.listAdminSuspensions(companyId),
+      platformApi.listFinancialExceptions(companyId),
+    ]);
+    const decision = response.data as {
+      allowed?: boolean;
+      reason?: string | null;
+      reasons?: string[];
+    };
+    setSuspensionHistory(suspensions.data ?? []);
+    setExceptionHistory(exceptions.data ?? []);
+    setAccessSummary(
+      decision.allowed
+        ? "Operação autorizada."
+        : `Bloqueada: ${accessReasonLabel(decision.reason)}. ${(decision.reasons ?? [])
+            .map((reason) => accessReasonLabel(reason))
+            .join(", ")}`,
+    );
+  }
+
   async function handleSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await runAction(() =>
@@ -213,6 +280,14 @@ export default function PlatformHomePage() {
     "PLATFORM_SUBSCRIPTION_READ",
   );
   const canReadFounder = admin.permissions.includes("PLATFORM_FOUNDER_READ");
+  const canReadCompany = admin.permissions.includes("PLATFORM_COMPANY_READ");
+  const canSuspend = admin.permissions.includes("PLATFORM_COMPANY_SUSPEND");
+  const canLiftSuspension = admin.permissions.includes(
+    "PLATFORM_COMPANY_REACTIVATE",
+  );
+  const canGrantException = admin.permissions.includes(
+    "PLATFORM_FINANCIAL_EXCEPTION",
+  );
 
   function paymentStatusLabel(status: PlatformPayment["status"]) {
     if (status === "submitted") {
@@ -864,6 +939,147 @@ export default function PlatformHomePage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {canReadCompany && (
+        <div className="card mb-4">
+          <div className="card-header">
+            <h2 className="h5 mb-0">Suspensões e excepções</h2>
+          </div>
+          <div className="card-body">
+            <div className="row g-2 mb-3">
+              <div className="col-md-4">
+                <label className="form-label" htmlFor="access-company-id">
+                  Empresa
+                </label>
+                <input
+                  id="access-company-id"
+                  className="form-control"
+                  value={accessCompanyId}
+                  onChange={(event) => setAccessCompanyId(event.target.value)}
+                />
+              </div>
+              <div className="col-md-4">
+                <label className="form-label" htmlFor="access-reason">
+                  Motivo
+                </label>
+                <input
+                  id="access-reason"
+                  className="form-control"
+                  value={accessReason}
+                  onChange={(event) => setAccessReason(event.target.value)}
+                />
+              </div>
+              <div className="col-md-2">
+                <label className="form-label" htmlFor="exception-days">
+                  Dias
+                </label>
+                <input
+                  id="exception-days"
+                  className="form-control"
+                  type="number"
+                  min={1}
+                  max={7}
+                  value={exceptionDays}
+                  onChange={(event) => setExceptionDays(event.target.value)}
+                />
+              </div>
+            </div>
+            <div className="d-flex flex-wrap gap-2 mb-3">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={() =>
+                  void runAction(() => loadAccessPanel(accessCompanyId))
+                }
+              >
+                Consultar autorização
+              </button>
+              {canSuspend && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-danger"
+                  onClick={() =>
+                    void runAction(async () => {
+                      await platformApi.suspendCompany(
+                        accessCompanyId,
+                        accessReason,
+                      );
+                      await loadAccessPanel(accessCompanyId);
+                    })
+                  }
+                >
+                  Suspender
+                </button>
+              )}
+              {canLiftSuspension && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-success"
+                  onClick={() =>
+                    void runAction(async () => {
+                      await platformApi.liftCompanySuspension(
+                        accessCompanyId,
+                        accessReason,
+                      );
+                      await loadAccessPanel(accessCompanyId);
+                    })
+                  }
+                >
+                  Levantar suspensão
+                </button>
+              )}
+              {canGrantException && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary"
+                  onClick={() =>
+                    void runAction(async () => {
+                      await platformApi.grantFinancialException(accessCompanyId, {
+                        reason: accessReason,
+                        days: Number(exceptionDays),
+                      });
+                      await loadAccessPanel(accessCompanyId);
+                    })
+                  }
+                >
+                  Conceder excepção
+                </button>
+              )}
+            </div>
+            {accessSummary && <p className="mb-3">{accessSummary}</p>}
+            {suspensionHistory.length > 0 && (
+              <div className="mb-3">
+                <h3 className="h6">Histórico de suspensões administrativas</h3>
+                <ul className="mb-0">
+                  {suspensionHistory.map((row) => (
+                    <li key={row.id}>
+                      {row.active ? "Activa" : "Levantada"} — {row.reason} —{" "}
+                      {new Date(row.startedAt).toLocaleString("pt-PT")}
+                      {row.endedAt
+                        ? ` até ${new Date(row.endedAt).toLocaleString("pt-PT")}`
+                        : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {exceptionHistory.length > 0 && (
+              <div>
+                <h3 className="h6">Histórico de excepções financeiras</h3>
+                <ul className="mb-0">
+                  {exceptionHistory.map((row) => (
+                    <li key={row.id}>
+                      {row.valid ? "Válida" : "Expirada"} — {row.reason} —{" "}
+                      {new Date(row.startsAt).toLocaleString("pt-PT")} até{" "}
+                      {new Date(row.expiresAt).toLocaleString("pt-PT")}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>

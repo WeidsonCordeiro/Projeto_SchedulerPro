@@ -24,6 +24,7 @@
 
 import AppointmentRepository from "../../appointments/repositories/AppointmentRepository";
 import CompanyRepository from "../../companies/repositories/CompanyRepository";
+import CompanyAccessPolicy from "../../platform/services/CompanyAccessPolicy";
 import ClientRepository from "../../Clients/repositories/ClientRepository";
 import ServiceRepository from "../../services/repositories/ServiceRepository";
 import UserRepository from "../../users/repositories/UserRepository";
@@ -186,7 +187,16 @@ class ReminderService {
       appointment.companyId.toString(),
     );
 
-    if (!company || company.isActive !== true) {
+    if (!company) {
+      return false;
+    }
+
+    const reminderDecision = await CompanyAccessPolicy.evaluate({
+      companyId: appointment.companyId.toString(),
+      operation: "REMINDER_SEND",
+      evaluatedAt: now,
+    });
+    if (!reminderDecision.allowed) {
       return false;
     }
 

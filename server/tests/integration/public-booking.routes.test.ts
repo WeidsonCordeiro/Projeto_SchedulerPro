@@ -140,6 +140,11 @@ vi.mock("../../src/modules/companies/repositories/CompanyRepository", () => ({ d
 vi.mock("../../src/modules/availability/repositories/AvailabilityRepository", () => ({ default: availabilityRepository }));
 vi.mock("../../src/modules/availability/repositories/AvailabilityExceptionRepository", () => ({ default: availabilityExceptionRepository }));
 
+vi.mock("../../src/modules/platform/services/assertCompanyAccess", async () => {
+  const { createAssertCompanyAccessMock } = await import("../helpers/assert-company-access-mock");
+  return { assertCompanyAccess: createAssertCompanyAccessMock(companyRepository) };
+});
+
 import app from "../../src/app";
 import { Role } from "../../src/constants/roles";
 import { AppointmentStatus } from "../../src/constants/appointment-status";
@@ -565,7 +570,7 @@ describe("GET /api/public/companies/:companyId/employees", () => {
   it("não consulta empresas diferentes em paralelo", async () => {
     await request(app).get(employeesUrl());
 
-    expect(companyRepository.findById).toHaveBeenCalledTimes(1);
+    expect(companyRepository.findById).toHaveBeenCalledTimes(2);
   });
 });
 

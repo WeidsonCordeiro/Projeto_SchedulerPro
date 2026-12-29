@@ -67,6 +67,15 @@ router.delete(
 );
 
 router.get(
+  "/:id/access",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_BILLING_READ),
+  CompanyBillingController.getAccess,
+);
+
+router.get(
   "/:id/billing",
   AuthMiddleware.authenticate,
   validateObjectId("id"),

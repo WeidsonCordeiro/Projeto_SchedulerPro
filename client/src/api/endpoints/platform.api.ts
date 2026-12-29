@@ -298,6 +298,54 @@ const platformApi = {
     return data;
   },
 
+  async getCompanyAccess(companyId: string) {
+    const { data } = await platformClient.get(
+      `/platform/companies/${companyId}/access`,
+    );
+    return data;
+  },
+
+  async listAdminSuspensions(companyId: string) {
+    const { data } = await platformClient.get(
+      `/platform/companies/${companyId}/admin-suspensions`,
+    );
+    return data;
+  },
+
+  async suspendCompany(companyId: string, reason: string) {
+    const { data } = await platformClient.post(
+      `/platform/companies/${companyId}/admin-suspensions`,
+      { reason },
+    );
+    return data;
+  },
+
+  async liftCompanySuspension(companyId: string, reason: string) {
+    const { data } = await platformClient.post(
+      `/platform/companies/${companyId}/admin-suspensions/lift`,
+      { reason },
+    );
+    return data;
+  },
+
+  async listFinancialExceptions(companyId: string) {
+    const { data } = await platformClient.get(
+      `/platform/companies/${companyId}/financial-exceptions`,
+    );
+    return data;
+  },
+
+  async grantFinancialException(
+    companyId: string,
+    payload: { reason: string; days: number },
+  ) {
+    const { data } = await platformClient.post(
+      `/platform/companies/${companyId}/financial-exceptions`,
+      payload,
+    );
+    return data;
+  },
+
   async getFounderCounter() {
     const { data } = await platformClient.get<
       ApiResponse<PlatformFounderCounter>

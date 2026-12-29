@@ -424,7 +424,7 @@ class AuthService {
     user: UserDocument,
   ): Promise<void> {
     const company = await this.companyRepository.findById(user.companyId);
-    assertUserMayAuthenticateAgainstCompany(user, company);
+    await assertUserMayAuthenticateAgainstCompany(user, company);
   }
 
   /**

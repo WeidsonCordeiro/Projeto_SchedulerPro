@@ -104,6 +104,7 @@ export type CommercialCountry =
 export const PLAN_CODE_BARBEARIA = "barbearia";
 export const FOUNDER_MAX_SLOTS = 5;
 export const GRACE_CALENDAR_DAYS = 3;
+export const FINANCIAL_EXCEPTION_MAX_DAYS = 7;
 export const INITIAL_FOUNDER_AMOUNT = 49.99;
 export const INITIAL_STANDARD_AMOUNT = 79.99;
 

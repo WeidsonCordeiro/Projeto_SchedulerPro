@@ -41,11 +41,17 @@ vi.mock("../../../src/modules/users/repositories/UserRepository", () => ({
 vi.mock("../../../src/modules/notifications/services/NotificationDispatcher", () => ({
   default: notificationDispatcher,
 }));
+vi.mock("../../../src/modules/platform/services/CompanyAccessPolicy", () => ({
+  default: {
+    evaluate: vi.fn().mockResolvedValue({ allowed: true, reasons: [] }),
+  },
+}));
 vi.mock("../../../src/providers/logger/Logger", () => ({
   default: logger,
 }));
 
 import ReminderService from "../../../src/modules/reminders/services/ReminderService";
+import CompanyAccessPolicy from "../../../src/modules/platform/services/CompanyAccessPolicy";
 import PublicAppointmentTokenProvider from "../../../src/providers/security/PublicAppointmentTokenProvider";
 import { buildPublicManageUrl } from "../../../src/utils/public-manage-url";
 import { AppointmentStatus } from "../../../src/constants/appointment-status";
@@ -554,6 +560,15 @@ describe("ReminderService — isolamento e destinatário", () => {
     companyRepository.findById.mockResolvedValue(
       company({ isActive: false }),
     );
+    vi.mocked(CompanyAccessPolicy.evaluate).mockResolvedValueOnce({
+      allowed: false,
+      operation: "REMINDER_SEND",
+      reason: "OPERATIONAL_DEACTIVATION",
+      reasons: ["OPERATIONAL_DEACTIVATION"],
+      companyId: "507f1f77bcf86cd799439011",
+      evaluatedAt: now,
+      ownerLimitedAccess: false,
+    });
     appointmentRepository.findUpcomingForReminders.mockResolvedValue([
       appointment24h(),
     ]);

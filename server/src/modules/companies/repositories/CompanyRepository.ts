@@ -86,6 +86,12 @@ class CompanyRepository {
     });
   }
 
+  public async findAllNotDeleted(): Promise<CompanyDocument[]> {
+    return Company.find({
+      deletedAt: null,
+    });
+  }
+
   /**
    * ==========================================================
    * Ativa uma empresa.
@@ -177,6 +183,20 @@ class CompanyRepository {
     return Company.findOneAndUpdate(
       { _id: id, deletedAt: null },
       { $inc: { bookingSerializationVersion: 1 } },
+      { session, new: true },
+    );
+  }
+
+  /**
+   * Serializa mutações de autorização efectiva com a reactivação operacional.
+   */
+  public async touchAccessSerialization(
+    id: string | Types.ObjectId,
+    session: ClientSession,
+  ): Promise<CompanyDocument | null> {
+    return Company.findOneAndUpdate(
+      { _id: id, deletedAt: null },
+      { $currentDate: { updatedAt: true } },
       { session, new: true },
     );
   }

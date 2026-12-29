@@ -1,4 +1,4 @@
-import { Types } from "mongoose";
+import { ClientSession, Types } from "mongoose";
 import PlatformAudit from "../models/PlatformAudit.model";
 
 interface PlatformAuditInput {
@@ -12,17 +12,25 @@ interface PlatformAuditInput {
 }
 
 class PlatformAuditService {
-  public async record(input: PlatformAuditInput): Promise<void> {
-    await PlatformAudit.create({
-      actorId: input.actorId ?? null,
-      actorKind: input.actorKind ?? null,
-      companyId: input.companyId ?? null,
-      operation: input.operation,
-      at: new Date(),
-      reason: input.reason ?? null,
-      before: input.before ?? null,
-      after: input.after ?? null,
-    });
+  public async record(
+    input: PlatformAuditInput,
+    session?: ClientSession,
+  ): Promise<void> {
+    await PlatformAudit.create(
+      [
+        {
+          actorId: input.actorId ?? null,
+          actorKind: input.actorKind ?? null,
+          companyId: input.companyId ?? null,
+          operation: input.operation,
+          at: new Date(),
+          reason: input.reason ?? null,
+          before: input.before ?? null,
+          after: input.after ?? null,
+        },
+      ],
+      session ? { session } : undefined,
+    );
   }
 }
 

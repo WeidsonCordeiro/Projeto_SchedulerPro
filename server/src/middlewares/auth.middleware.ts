@@ -105,7 +105,7 @@ class AuthMiddleware {
     }
 
     const company = await CompanyRepository.findById(user.companyId);
-    assertUserMayAuthenticateAgainstCompany(user, company);
+    await assertUserMayAuthenticateAgainstCompany(user, company);
 
     await this.sessionService.touch(payload.sessionId);
 

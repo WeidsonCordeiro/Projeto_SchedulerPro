@@ -27,6 +27,7 @@ vi.mock("../../api/endpoints/company.api", () => ({
     uploadCompanyLogo: vi.fn(),
     removeCompanyLogo: vi.fn(),
     getBilling: vi.fn(),
+    getAccess: vi.fn(),
     listPayments: vi.fn(),
     submitPayment: vi.fn(),
   },
@@ -129,6 +130,17 @@ describe("CompanyPage", () => {
       success: true,
       message: "ok",
       data: [],
+    });
+    vi.mocked(companyApi.getAccess).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        ownerReadAllowed: true,
+        operationalAllowed: true,
+        reason: null,
+        reasons: [],
+        evaluatedAt: "2026-12-28T00:00:00.000Z",
+      },
     });
     vi.mocked(companyApi.getBilling).mockResolvedValue({
       success: true,
@@ -922,9 +934,26 @@ describe("CompanyPage", () => {
     renderPage("OWNER");
 
     expect(await screen.findByText("Assinatura e pagamentos")).toBeInTheDocument();
+    expect(screen.getByText("Autorização da empresa")).toBeInTheDocument();
+    expect(screen.getByText(/Operação interna:/)).toBeInTheDocument();
     expect(screen.getAllByText("Submetido").length).toBeGreaterThan(0);
     expect(screen.queryByText("Confirmado")).not.toBeInTheDocument();
     expect(screen.getByText(/Proposta:/)).toBeInTheDocument();
+  });
+
+  it("mostra erro de consulta da autorização sem tratar a empresa como bloqueada", async () => {
+    vi.mocked(companyApi.getAccess).mockRejectedValue(
+      httpError(500, { message: "falha" }),
+    );
+
+    renderPage("OWNER");
+
+    expect(await screen.findByText("Autorização da empresa")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/Operação interna:/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /tentar novamente/i }),
+    ).toBeInTheDocument();
   });
 
   describe("responsive markup", () => {

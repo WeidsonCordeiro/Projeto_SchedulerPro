@@ -12,6 +12,11 @@ vi.mock("../../../src/modules/users/repositories/UserRepository", () => ({ defau
 vi.mock("../../../src/modules/companies/repositories/CompanyRepository", () => ({ default: companyRepository }));
 vi.mock("../../../src/modules/auth/services/SessionService", () => ({ default: sessionService }));
 
+vi.mock("../../../src/modules/platform/services/assertCompanyAccess", async () => {
+  const { createAssertCompanyAccessMock } = await import("../../helpers/assert-company-access-mock");
+  return { assertCompanyAccess: createAssertCompanyAccessMock(companyRepository) };
+});
+
 import AuthMiddleware from "../../../src/middlewares/auth.middleware";
 import { AppError } from "../../../src/errors/AppError";
 
@@ -29,7 +34,10 @@ describe("AuthMiddleware", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     userRepository.findByIdForAccessControl.mockResolvedValue(activeUser);
-    companyRepository.findById.mockResolvedValue({ isActive: true });
+    companyRepository.findById.mockResolvedValue({
+      _id: { toString: () => "db-company" },
+      isActive: true,
+    });
     sessionService.validate.mockResolvedValue({});
     sessionService.touch.mockResolvedValue(undefined);
   });
@@ -130,7 +138,10 @@ describe("AuthMiddleware", () => {
   });
 
   it("rejeita staff com JWT válido quando a empresa está desactivada", async () => {
-    companyRepository.findById.mockResolvedValue({ isActive: false });
+    companyRepository.findById.mockResolvedValue({
+      _id: { toString: () => "db-company" },
+      isActive: false,
+    });
     jwtProvider.verifyAccessToken.mockReturnValue({ userId: "u1", companyId: "c1", role: "ADMIN", type: "access", sessionId: "sid" });
     const next = vi.fn();
     await expect(AuthMiddleware.authenticate({ cookies: { accessToken: "token" } } as never, {} as never, next)).rejects.toMatchObject({ statusCode: 403 });
@@ -138,7 +149,10 @@ describe("AuthMiddleware", () => {
   });
 
   it("permite OWNER com empresa desactivada", async () => {
-    companyRepository.findById.mockResolvedValue({ isActive: false });
+    companyRepository.findById.mockResolvedValue({
+      _id: { toString: () => "db-company" },
+      isActive: false,
+    });
     userRepository.findByIdForAccessControl.mockResolvedValue({ ...activeUser, role: "OWNER" });
     jwtProvider.verifyAccessToken.mockReturnValue({ userId: "u1", companyId: "c1", role: "OWNER", type: "access", sessionId: "sid" });
     const next = vi.fn();

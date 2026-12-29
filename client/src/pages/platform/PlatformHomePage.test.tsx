@@ -28,6 +28,12 @@ vi.mock("../../api/endpoints/platform.api", () => ({
     registerPayment: vi.fn(),
     rejectPayment: vi.fn(),
     getFounderCounter: vi.fn(),
+    getCompanyAccess: vi.fn(),
+    listAdminSuspensions: vi.fn(),
+    suspendCompany: vi.fn(),
+    liftCompanySuspension: vi.fn(),
+    listFinancialExceptions: vi.fn(),
+    grantFinancialException: vi.fn(),
   },
 }));
 
@@ -506,5 +512,75 @@ describe("PlatformHomePage", () => {
     expect(
       screen.getByRole("button", { name: /tentar novamente/i }),
     ).toBeInTheDocument();
+  });
+
+  it("actualiza o histórico e traduz o motivo depois de suspender", async () => {
+    vi.mocked(platformApi.me).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        id: "admin-1",
+        email: "admin@example.com",
+        status: "active",
+        permissions: [
+          "PLATFORM_COMPANY_READ",
+          "PLATFORM_COMPANY_SUSPEND",
+        ],
+      },
+    });
+    vi.mocked(platformApi.listRegistrations).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [],
+    });
+    vi.mocked(platformApi.suspendCompany).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {},
+    });
+    vi.mocked(platformApi.getCompanyAccess).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        allowed: false,
+        reason: "ADMIN_SUSPENSION",
+        reasons: ["ADMIN_SUSPENSION"],
+      },
+    });
+    vi.mocked(platformApi.listAdminSuspensions).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [
+        {
+          id: "susp-1",
+          reason: "Revisão administrativa",
+          startedAt: "2026-12-28T10:00:00.000Z",
+          endedAt: null,
+          active: true,
+        },
+      ],
+    });
+    vi.mocked(platformApi.listFinancialExceptions).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [],
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Suspensões e excepções")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Empresa"), {
+      target: { value: "507f1f77bcf86cd799439011" },
+    });
+    fireEvent.change(screen.getByLabelText("Motivo"), {
+      target: { value: "Revisão administrativa" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Suspender" }));
+
+    expect(
+      await screen.findByText(/suspensão administrativa/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Revisão administrativa/)).toBeInTheDocument();
+    expect(platformApi.listAdminSuspensions).toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import PlatformAuthController from "../controllers/PlatformAuthController";
 import PlatformRegistrationController from "../controllers/PlatformRegistrationController";
 import PlatformOperationRequestController from "../controllers/PlatformOperationRequestController";
 import PlatformCommercialController from "../controllers/PlatformCommercialController";
+import PlatformAccessController from "../controllers/PlatformAccessController";
 import { validateRequest } from "../../../middlewares/validation.middleware";
 import { validateObjectId } from "../../../middlewares/object-id.middleware";
 import RequirePlatformAdminMiddleware from "../../../middlewares/require-platform-admin.middleware";
@@ -270,6 +271,73 @@ router.post(
   rejectPaymentValidator,
   validateRequest,
   PlatformCommercialController.rejectPayment,
+);
+
+router.get(
+  "/companies/:companyId/access",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_COMPANY_READ,
+  ),
+  validateObjectId("companyId"),
+  PlatformAccessController.getAccess,
+);
+
+router.get(
+  "/companies/:companyId/admin-suspensions",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_COMPANY_READ,
+  ),
+  validateObjectId("companyId"),
+  PlatformAccessController.listSuspensions,
+);
+
+router.post(
+  "/companies/:companyId/admin-suspensions",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_COMPANY_SUSPEND,
+  ),
+  validateObjectId("companyId"),
+  body("reason").isString().trim().notEmpty(),
+  validateRequest,
+  PlatformAccessController.suspend,
+);
+
+router.post(
+  "/companies/:companyId/admin-suspensions/lift",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_COMPANY_REACTIVATE,
+  ),
+  validateObjectId("companyId"),
+  body("reason").isString().trim().notEmpty(),
+  validateRequest,
+  PlatformAccessController.lift,
+);
+
+router.get(
+  "/companies/:companyId/financial-exceptions",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_COMPANY_READ,
+  ),
+  validateObjectId("companyId"),
+  PlatformAccessController.listExceptions,
+);
+
+router.post(
+  "/companies/:companyId/financial-exceptions",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_FINANCIAL_EXCEPTION,
+  ),
+  validateObjectId("companyId"),
+  body("reason").isString().trim().notEmpty(),
+  body("days").isInt({ min: 1, max: 7 }),
+  validateRequest,
+  PlatformAccessController.grantException,
 );
 
 router.get(

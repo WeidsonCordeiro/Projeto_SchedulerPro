@@ -10,6 +10,7 @@ import { useAppDispatch, useAppSelector } from "../../store";
 import { commitCompanyToStore } from "../../store/companySessionSync";
 import type {
   Company,
+  CompanyAccessStatus,
   CompanyBilling,
   CompanyPayment,
   OperationRequest,
@@ -21,6 +22,25 @@ import LoadingState from "../../components/common/LoadingState";
 import ImageAvatar from "../../components/common/ImageAvatar";
 import { env } from "../../config/env";
 import { getPublicBookingUrl } from "../../config/publicBookingUrl";
+
+const ACCESS_REASON_LABELS: Record<string, string> = {
+  LEGACY_COMMERCIAL_DATA_MISSING: "dados comerciais em falta",
+  REGISTRATION_PENDING: "registo pendente de aprovação",
+  REGISTRATION_REJECTED: "registo rejeitado",
+  ADMIN_SUSPENSION: "suspensão administrativa",
+  OPERATIONAL_DEACTIVATION: "desactivação operacional",
+  SUBSCRIPTION_CANCELLED: "cancelamento comercial",
+  TRIAL_EXPIRED: "teste expirado",
+  FINANCIAL_SUSPENSION: "suspensão financeira",
+  NO_ACTIVE_ENTITLEMENT: "sem direito comercial vigente",
+};
+
+function accessReasonLabel(reason: string | null): string {
+  if (!reason) {
+    return "";
+  }
+  return ACCESS_REASON_LABELS[reason] ?? reason;
+}
 
 function CompanyReadOnlyProfile({ company }: { company: Company }) {
   return (
@@ -159,6 +179,11 @@ export default function CompanyPage() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [accessStatus, setAccessStatus] = useState<CompanyAccessStatus | null>(
+    null,
+  );
+  const [accessError, setAccessError] = useState<string | null>(null);
+  const [accessLoading, setAccessLoading] = useState(false);
   const [billing, setBilling] = useState<CompanyBilling | null>(null);
   const [billingError, setBillingError] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState("");
@@ -215,9 +240,23 @@ export default function CompanyPage() {
           setBilling(null);
           setBillingError(getFriendlyErrorMessage(getApiError(error)));
         }
+        setAccessLoading(true);
+        try {
+          const access = await companyApi.getAccess(loaded.id);
+          setAccessStatus(access.data ?? null);
+          setAccessError(null);
+        } catch (error) {
+          setAccessStatus(null);
+          setAccessError(getFriendlyErrorMessage(getApiError(error)));
+        } finally {
+          setAccessLoading(false);
+        }
       } else {
         setBilling(null);
         setBillingError(null);
+        setAccessStatus(null);
+        setAccessError(null);
+        setAccessLoading(false);
       }
     } catch (error) {
       const failure = getApiError(error);
@@ -438,6 +477,55 @@ export default function CompanyPage() {
 
       {!isLoading && !loadError && company && (
         <>
+          {canManageBilling && (
+            <div className="card mb-4">
+              <div className="card-header">
+                <h2 className="h5 mb-0">Autorização da empresa</h2>
+              </div>
+              <div className="card-body">
+                {accessLoading && (
+                  <p className="mb-0">A consultar a autorização da empresa...</p>
+                )}
+                {!accessLoading && accessError && (
+                  <ErrorState
+                    message={accessError}
+                    onRetry={() => void loadCompany()}
+                  />
+                )}
+                {!accessLoading && !accessError && accessStatus && (
+                  <>
+                    <p className="mb-2">
+                      Operação interna:{" "}
+                      {accessStatus.operationalAllowed
+                        ? "autorizada"
+                        : "bloqueada"}
+                      .
+                    </p>
+                    {accessStatus.reason && (
+                      <p className="mb-2">
+                        Motivo principal: {accessReasonLabel(accessStatus.reason)}.
+                      </p>
+                    )}
+                    {accessStatus.reasons.length > 0 && (
+                      <p className="mb-2">
+                        Bloqueios activos:{" "}
+                        {accessStatus.reasons.map(accessReasonLabel).join(", ")}.
+                      </p>
+                    )}
+                    {!accessStatus.operationalAllowed && (
+                      <p className="mb-0">
+                        Pode consultar a assinatura e submeter um pagamento para
+                        regularizar a situação financeira. Outros bloqueios, como
+                        suspensão administrativa ou desactivação operacional,
+                        mantêm-se até à decisão correspondente.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           {canManageBilling && (
             <div className="card mb-4">
               <div className="card-header">

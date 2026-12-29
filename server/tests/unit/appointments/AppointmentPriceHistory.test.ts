@@ -66,6 +66,10 @@ vi.mock(
   "../../../src/modules/notifications/services/NotificationDispatcher",
   () => ({ default: notificationDispatcher }),
 );
+vi.mock("../../../src/modules/platform/services/assertCompanyAccess", async () => {
+  const { createAssertCompanyAccessMock } = await import("../../helpers/assert-company-access-mock");
+  return { assertCompanyAccess: createAssertCompanyAccessMock(companyRepository) };
+});
 vi.mock("../../../src/modules/appointments/services/appointment-booking-transaction", () => ({
   withBookingTransaction: async <T>(operation: (session: never) => Promise<T>) =>
     operation(undefined as never),

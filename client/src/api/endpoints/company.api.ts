@@ -2,6 +2,7 @@ import { apiClient } from "../apiClient";
 import type { ApiResponse } from "../../types/api";
 import type {
   Company,
+  CompanyAccessStatus,
   CompanyBilling,
   CompanyPayment,
   OperationRequest,
@@ -55,6 +56,13 @@ export const companyApi = {
   async removeCompanyLogo(id: string) {
     const { data } = await apiClient.delete<ApiResponse<Company>>(
       `/companies/${id}/logo`,
+    );
+    return data;
+  },
+
+  async getAccess(id: string) {
+    const { data } = await apiClient.get<ApiResponse<CompanyAccessStatus>>(
+      `/companies/${id}/access`,
     );
     return data;
   },

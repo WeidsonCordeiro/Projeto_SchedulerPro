@@ -1,15 +1,14 @@
 import { NextFunction, Request, Response } from "express";
 
-import CompanyRepository from "../modules/companies/repositories/CompanyRepository";
 import { AppError } from "../errors/AppError";
 import { HttpMessages } from "../constants/http-messages";
 import { HttpStatus } from "../constants/http-status";
 import { Role } from "../constants/roles";
+import { assertCompanyAccess } from "../modules/platform/services/assertCompanyAccess";
 
 /**
- * Bloqueia módulos operacionais quando a empresa está desactivada.
- * O OWNER mantém acesso apenas às rotas de consulta/reativação da empresa
- * (essas rotas não montam este middleware).
+ * Bloqueia módulos operacionais pela CompanyAccessPolicy.
+ * O OWNER mantém acesso apenas às rotas de consulta administrativa.
  */
 class RequireOperationalCompanyMiddleware {
   public requireOperationalCompany = async (
@@ -22,9 +21,8 @@ class RequireOperationalCompanyMiddleware {
 
   /**
    * Excepção estreita: o OWNER consulta e gere as próprias notificações
-   * mesmo com a empresa operacionalmente inactiva, para acompanhar o
-   * pedido de desactivação/reactivação. Os restantes papéis continuam
-   * bloqueados. Não abre módulos operacionais.
+   * mesmo com a empresa bloqueada. Os restantes papéis continuam
+   * sujeitos a TENANT_OPERATE.
    */
   public requireOperationalCompanyOrOwner = async (
     req: Request,
@@ -37,32 +35,26 @@ class RequireOperationalCompanyMiddleware {
   private async assertCompanyAccess(
     req: Request,
     next: NextFunction,
-    allowOwnerWhenInactive: boolean,
+    allowOwnerWhenBlocked: boolean,
   ): Promise<void> {
     if (!req.user) {
       throw new AppError(HttpMessages.UNAUTHORIZED, HttpStatus.UNAUTHORIZED);
     }
 
-    const company = await CompanyRepository.findById(req.user.companyId);
+    const ownerRead =
+      allowOwnerWhenBlocked && req.user.role === Role.OWNER;
 
-    if (!company) {
-      throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
-    }
+    await assertCompanyAccess({
+      companyId: req.user.companyId,
+      operation: ownerRead ? "OWNER_ADMIN_READ" : "TENANT_OPERATE",
+      user: {
+        role: req.user.role as Role,
+      },
+      deniedMessage: HttpMessages.COMPANY_INACTIVE_OPERATION,
+      deniedStatus: HttpStatus.FORBIDDEN,
+    });
 
-    if (company.isActive) {
-      next();
-      return;
-    }
-
-    if (allowOwnerWhenInactive && req.user.role === Role.OWNER) {
-      next();
-      return;
-    }
-
-    throw new AppError(
-      HttpMessages.COMPANY_INACTIVE_OPERATION,
-      HttpStatus.FORBIDDEN,
-    );
+    next();
   }
 }
 

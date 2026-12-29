@@ -449,8 +449,10 @@ class CompanyService {
       throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
     }
 
+    await CompanyRepository.touchAccessSerialization(id, session);
+
     const independentBlock =
-      await IndependentOperationalBlockService.hasIndependentBlock(id);
+      await IndependentOperationalBlockService.hasIndependentBlock(id, session);
 
     if (!independentBlock) {
       await UserRepository.restoreUsersSuspendedByCompanyDeactivation(

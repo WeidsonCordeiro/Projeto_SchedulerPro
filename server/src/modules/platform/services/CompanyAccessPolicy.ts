@@ -1,7 +1,14 @@
+import { ClientSession } from "mongoose";
 import CompanyRepository from "../../companies/repositories/CompanyRepository";
 import SubscriptionService from "./SubscriptionService";
+import AdminSuspensionService from "./AdminSuspensionService";
+import FinancialExceptionService from "./FinancialExceptionService";
+import BillingPeriodService from "./BillingPeriodService";
 import { Role } from "../../../constants/roles";
-import { CompanyApprovalStatus } from "../../../constants/platform";
+import {
+  CompanyApprovalStatus,
+  SubscriptionStatus,
+} from "../../../constants/platform";
 
 export type CompanyAccessOperation =
   | "AUTHENTICATE"
@@ -54,6 +61,7 @@ export interface CompanyAccessEvaluationInput {
   financialSuspensionActive?: boolean;
   financialExceptionValid?: boolean;
   evaluatedAt?: Date;
+  session?: ClientSession;
 }
 
 const REASON_PRIORITY: CompanyAccessDenialReason[] = [
@@ -97,7 +105,9 @@ class CompanyAccessPolicy {
     const evaluatedAt = input.evaluatedAt ?? new Date();
     const reasons: CompanyAccessDenialReason[] = [];
 
-    const company = await CompanyRepository.findById(input.companyId);
+    const company = await CompanyRepository.findById(input.companyId, {
+      session: input.session,
+    });
 
     if (!company) {
       reasons.push("COMPANY_NOT_FOUND");
@@ -106,6 +116,7 @@ class CompanyAccessPolicy {
 
     const subscription = await SubscriptionService.findCurrentByCompanyId(
       input.companyId,
+      input.session,
     );
 
     if (!hasCommercialData(company) || !subscription) {
@@ -131,39 +142,66 @@ class CompanyAccessPolicy {
       reasons.push("USER_SUSPENDED_BY_COMPANY");
     }
 
-    if (input.adminSuspensionActive) {
-      reasons.push("ADMIN_SUSPENSION");
-    }
-
     if (company.isActive === false) {
       reasons.push("OPERATIONAL_DEACTIVATION");
     }
 
-    if (subscription?.status === "cancelled") {
+    const adminSuspensionActive =
+      input.adminSuspensionActive ??
+      Boolean(
+        await AdminSuspensionService.findActive(
+          input.companyId,
+          evaluatedAt,
+          input.session,
+        ),
+      );
+    if (adminSuspensionActive && !reasons.includes("ADMIN_SUSPENSION")) {
+      reasons.push("ADMIN_SUSPENSION");
+    }
+
+    if (subscription?.status === SubscriptionStatus.CANCELLED) {
+      reasons.push("SUBSCRIPTION_CANCELLED");
+    } else if (
+      subscription?.cancelEffectiveAt &&
+      subscription.cancelEffectiveAt.getTime() <= evaluatedAt.getTime()
+    ) {
       reasons.push("SUBSCRIPTION_CANCELLED");
     }
 
-    if (
-      subscription?.status === "trialing" &&
-      subscription.trialEndsAt &&
-      subscription.trialEndsAt.getTime() <= evaluatedAt.getTime()
+    if (subscription && hasCommercialData(company)) {
+      const commercial = this.commercialBlock(subscription, evaluatedAt);
+      if (commercial === "NO_ACTIVE_ENTITLEMENT") {
+        reasons.push("NO_ACTIVE_ENTITLEMENT");
+      }
+      if (
+        commercial === "TRIAL_EXPIRED" ||
+        commercial === "FINANCIAL_SUSPENSION"
+      ) {
+        const exceptionValid =
+          input.financialExceptionValid ??
+          Boolean(
+            await FinancialExceptionService.findValid(
+              input.companyId,
+              evaluatedAt,
+              input.session,
+            ),
+          );
+        const financiallySuspended =
+          input.financialSuspensionActive ?? true;
+        if (financiallySuspended && !exceptionValid) {
+          reasons.push(commercial);
+        }
+      } else if (
+        input.financialSuspensionActive &&
+        !input.financialExceptionValid
+      ) {
+        reasons.push("FINANCIAL_SUSPENSION");
+      }
+    } else if (
+      input.financialSuspensionActive &&
+      !input.financialExceptionValid
     ) {
-      reasons.push("TRIAL_EXPIRED");
-    }
-
-    if (input.financialSuspensionActive && !input.financialExceptionValid) {
       reasons.push("FINANCIAL_SUSPENSION");
-    }
-
-    if (
-      subscription &&
-      hasCommercialData(company) &&
-      subscription.status !== "trialing" &&
-      subscription.status !== "active" &&
-      subscription.status !== "past_due" &&
-      subscription.status !== "cancelled"
-    ) {
-      reasons.push("NO_ACTIVE_ENTITLEMENT");
     }
 
     const ownerLimitedAccess =
@@ -171,6 +209,58 @@ class CompanyAccessPolicy {
       reasons.some((reason) => reason !== "EMAIL_NOT_VERIFIED");
 
     return this.decide(input, reasons, evaluatedAt, ownerLimitedAccess);
+  }
+
+  private commercialBlock(
+    subscription: {
+      status: string;
+      timezone: string;
+      trialEndsAt?: Date | null;
+      currentPeriodStart?: Date | null;
+      currentPeriodEnd?: Date | null;
+      graceEndsAt?: Date | null;
+    },
+    now: Date,
+  ): "TRIAL_EXPIRED" | "FINANCIAL_SUSPENSION" | "NO_ACTIVE_ENTITLEMENT" | null {
+    const trialOpen =
+      Boolean(subscription.trialEndsAt) &&
+      now.getTime() < subscription.trialEndsAt!.getTime();
+    if (
+      subscription.status === SubscriptionStatus.TRIALING &&
+      trialOpen
+    ) {
+      return null;
+    }
+
+    const periodOpen =
+      Boolean(subscription.currentPeriodStart) &&
+      Boolean(subscription.currentPeriodEnd) &&
+      subscription.currentPeriodStart!.getTime() <= now.getTime() &&
+      subscription.currentPeriodEnd!.getTime() > now.getTime();
+    if (periodOpen) {
+      return null;
+    }
+
+    const dueAt =
+      subscription.currentPeriodEnd ?? subscription.trialEndsAt ?? null;
+    if (!dueAt) {
+      return subscription.status === SubscriptionStatus.TRIALING
+        ? "TRIAL_EXPIRED"
+        : "NO_ACTIVE_ENTITLEMENT";
+    }
+
+    const graceEndsAt =
+      subscription.graceEndsAt ??
+      BillingPeriodService.graceEndsAt(dueAt, subscription.timezone);
+    if (now.getTime() < graceEndsAt.getTime()) {
+      return null;
+    }
+
+    if (!subscription.currentPeriodEnd) {
+      return "TRIAL_EXPIRED";
+    }
+
+    return "FINANCIAL_SUSPENSION";
   }
 
   private decide(

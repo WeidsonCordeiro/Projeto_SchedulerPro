@@ -62,6 +62,14 @@ export interface CompanyPayment {
   note: string | null;
 }
 
+export interface CompanyAccessStatus {
+  ownerReadAllowed: boolean;
+  operationalAllowed: boolean;
+  reason: string | null;
+  reasons: string[];
+  evaluatedAt: string;
+}
+
 export interface CompanyBilling {
   companyId: string;
   country: string | null;

@@ -49,6 +49,7 @@ vi.mock("../../../src/modules/notifications/services/NotificationDispatcher", ()
 
 import app from "../../../src/app";
 import Company from "../../../src/modules/companies/models/Company.model";
+import { entitleCompanyForTests } from "../../helpers/entitle-company";
 import User from "../../../src/modules/users/models/User.model";
 import Client from "../../../src/modules/Clients/models/Client.model";
 import Service from "../../../src/modules/services/models/Service.model";
@@ -95,6 +96,7 @@ async function seedTenant(): Promise<TenantSeed> {
     isActive: true,
     deletedAt: null,
   });
+  await entitleCompanyForTests(company._id.toString(), company.timezone);
 
   const owner = await User.create({
     name: "Owner",

@@ -5,6 +5,7 @@ const { companyRepository, userRepository, lifecycleTx } = vi.hoisted(() => ({
     findById: vi.fn(),
     activate: vi.fn(),
     deactivate: vi.fn(),
+    touchAccessSerialization: vi.fn(),
   },
   userRepository: {
     suspendActiveNonOwnerStaffForCompanyDeactivation: vi.fn(),
@@ -65,6 +66,7 @@ beforeEach(() => {
   companyRepository.findById.mockResolvedValue(activeCompany);
   companyRepository.deactivate.mockResolvedValue(inactiveCompany);
   companyRepository.activate.mockResolvedValue(activeCompany);
+  companyRepository.touchAccessSerialization.mockResolvedValue(activeCompany);
   userRepository.suspendActiveNonOwnerStaffForCompanyDeactivation.mockResolvedValue(3);
   userRepository.restoreUsersSuspendedByCompanyDeactivation.mockResolvedValue(3);
 });

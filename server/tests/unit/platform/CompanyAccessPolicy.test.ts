@@ -1,15 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { companyRepository, subscriptionService } = vi.hoisted(() => ({
-  companyRepository: { findById: vi.fn() },
-  subscriptionService: { findCurrentByCompanyId: vi.fn() },
-}));
+const { companyRepository, subscriptionService, adminSuspensions, financialExceptions } =
+  vi.hoisted(() => ({
+    companyRepository: { findById: vi.fn() },
+    subscriptionService: { findCurrentByCompanyId: vi.fn() },
+    adminSuspensions: { findActive: vi.fn() },
+    financialExceptions: { findValid: vi.fn() },
+  }));
 
 vi.mock("../../../src/modules/companies/repositories/CompanyRepository", () => ({
   default: companyRepository,
 }));
 vi.mock("../../../src/modules/platform/services/SubscriptionService", () => ({
   default: subscriptionService,
+}));
+vi.mock("../../../src/modules/platform/services/AdminSuspensionService", () => ({
+  default: adminSuspensions,
+}));
+vi.mock("../../../src/modules/platform/services/FinancialExceptionService", () => ({
+  default: financialExceptions,
 }));
 
 import CompanyAccessPolicy from "../../../src/modules/platform/services/CompanyAccessPolicy";
@@ -20,6 +29,8 @@ const companyId = "507f1f77bcf86cd799439011";
 describe("CompanyAccessPolicy", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    adminSuspensions.findActive.mockResolvedValue(null);
+    financialExceptions.findValid.mockResolvedValue(null);
   });
 
   it("devolve LEGACY_COMMERCIAL_DATA_MISSING sem erro 500", async () => {
@@ -49,6 +60,9 @@ describe("CompanyAccessPolicy", () => {
     });
     subscriptionService.findCurrentByCompanyId.mockResolvedValue({
       status: "active",
+      timezone: "Europe/Lisbon",
+      currentPeriodStart: new Date("2026-01-01T00:00:00.000Z"),
+      currentPeriodEnd: new Date("2027-01-01T00:00:00.000Z"),
     });
 
     const decision = await CompanyAccessPolicy.evaluate({
@@ -56,6 +70,7 @@ describe("CompanyAccessPolicy", () => {
       operation: "TENANT_OPERATE",
       adminSuspensionActive: true,
       financialSuspensionActive: true,
+      evaluatedAt: new Date("2026-06-01T00:00:00.000Z"),
     });
 
     expect(decision.allowed).toBe(false);
@@ -74,6 +89,9 @@ describe("CompanyAccessPolicy", () => {
     });
     subscriptionService.findCurrentByCompanyId.mockResolvedValue({
       status: "active",
+      timezone: "Europe/Lisbon",
+      currentPeriodStart: new Date("2026-01-01T00:00:00.000Z"),
+      currentPeriodEnd: new Date("2027-01-01T00:00:00.000Z"),
     });
 
     const decision = await CompanyAccessPolicy.evaluate({
@@ -81,6 +99,8 @@ describe("CompanyAccessPolicy", () => {
       operation: "TENANT_OPERATE",
       adminSuspensionActive: false,
       financialSuspensionActive: true,
+      financialExceptionValid: false,
+      evaluatedAt: new Date("2026-06-01T00:00:00.000Z"),
     });
 
     expect(decision.allowed).toBe(false);
@@ -115,6 +135,113 @@ describe("CompanyAccessPolicy", () => {
 
     expect(decision.allowed).toBe(false);
     expect(decision.reason).toBe("COMPANY_NOT_FOUND");
+  });
+
+  it("bloqueia teste expirado depois da tolerância", async () => {
+    companyRepository.findById.mockResolvedValue({
+      _id: companyId,
+      isActive: true,
+      country: "PT",
+      approvalStatus: "approved",
+    });
+    subscriptionService.findCurrentByCompanyId.mockResolvedValue({
+      status: "past_due",
+      timezone: "Europe/Lisbon",
+      trialEndsAt: new Date("2026-05-01T10:00:00.000Z"),
+      graceEndsAt: new Date("2026-05-04T10:00:00.000Z"),
+    });
+
+    const duringGrace = await CompanyAccessPolicy.evaluate({
+      companyId,
+      operation: "TENANT_OPERATE",
+      evaluatedAt: new Date("2026-05-03T10:00:00.000Z"),
+    });
+    expect(duringGrace.allowed).toBe(true);
+
+    const afterGrace = await CompanyAccessPolicy.evaluate({
+      companyId,
+      operation: "TENANT_OPERATE",
+      evaluatedAt: new Date("2026-05-04T10:00:00.000Z"),
+    });
+    expect(afterGrace.allowed).toBe(false);
+    expect(afterGrace.reason).toBe("TRIAL_EXPIRED");
+  });
+
+  it("neutraliza TRIAL_EXPIRED com excepção financeira válida", async () => {
+    companyRepository.findById.mockResolvedValue({
+      _id: companyId,
+      isActive: true,
+      country: "PT",
+      approvalStatus: "approved",
+    });
+    subscriptionService.findCurrentByCompanyId.mockResolvedValue({
+      status: "past_due",
+      timezone: "Europe/Lisbon",
+      trialEndsAt: new Date("2026-05-01T10:00:00.000Z"),
+      graceEndsAt: new Date("2026-05-04T10:00:00.000Z"),
+    });
+    financialExceptions.findValid.mockResolvedValue({
+      expiresAt: new Date("2026-05-10T10:00:00.000Z"),
+    });
+
+    const beforeExpiry = await CompanyAccessPolicy.evaluate({
+      companyId,
+      operation: "TENANT_OPERATE",
+      evaluatedAt: new Date("2026-05-06T10:00:00.000Z"),
+    });
+    expect(beforeExpiry.allowed).toBe(true);
+    expect(beforeExpiry.reasons).not.toContain("TRIAL_EXPIRED");
+  });
+
+  it("volta a bloquear TRIAL_EXPIRED no instante expiresAt", async () => {
+    companyRepository.findById.mockResolvedValue({
+      _id: companyId,
+      isActive: true,
+      country: "PT",
+      approvalStatus: "approved",
+    });
+    subscriptionService.findCurrentByCompanyId.mockResolvedValue({
+      status: "past_due",
+      timezone: "Europe/Lisbon",
+      trialEndsAt: new Date("2026-05-01T10:00:00.000Z"),
+      graceEndsAt: new Date("2026-05-04T10:00:00.000Z"),
+    });
+    financialExceptions.findValid.mockResolvedValue(null);
+
+    const atExpiry = await CompanyAccessPolicy.evaluate({
+      companyId,
+      operation: "TENANT_OPERATE",
+      evaluatedAt: new Date("2026-05-10T10:00:00.000Z"),
+    });
+    expect(atExpiry.allowed).toBe(false);
+    expect(atExpiry.reason).toBe("TRIAL_EXPIRED");
+  });
+
+  it("neutraliza FINANCIAL_SUSPENSION de contrato pago com excepção válida", async () => {
+    companyRepository.findById.mockResolvedValue({
+      _id: companyId,
+      isActive: true,
+      country: "PT",
+      approvalStatus: "approved",
+    });
+    subscriptionService.findCurrentByCompanyId.mockResolvedValue({
+      status: "past_due",
+      timezone: "Europe/Lisbon",
+      currentPeriodStart: new Date("2026-04-01T00:00:00.000Z"),
+      currentPeriodEnd: new Date("2026-05-01T10:00:00.000Z"),
+      graceEndsAt: new Date("2026-05-04T10:00:00.000Z"),
+    });
+    financialExceptions.findValid.mockResolvedValue({
+      expiresAt: new Date("2026-05-10T10:00:00.000Z"),
+    });
+
+    const decision = await CompanyAccessPolicy.evaluate({
+      companyId,
+      operation: "TENANT_OPERATE",
+      evaluatedAt: new Date("2026-05-06T10:00:00.000Z"),
+    });
+    expect(decision.allowed).toBe(true);
+    expect(decision.reasons).not.toContain("FINANCIAL_SUSPENSION");
   });
 
   it("preserva o acesso limitado do OWNER", async () => {

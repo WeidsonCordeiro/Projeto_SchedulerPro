@@ -44,6 +44,10 @@ vi.mock("../../../src/modules/auth/mapper/AuthMapper", () => ({ default: authMap
 vi.mock("../../../src/providers/mail/templates/welcome.template", () => ({ welcomeTemplate: vi.fn(() => "welcome-html") }));
 vi.mock("../../../src/providers/mail/templates/reset-password.template", () => ({ resetPasswordTemplate: vi.fn(() => "reset-html") }));
 vi.mock("../../../src/providers/logger", () => ({ default: logger }));
+vi.mock("../../../src/modules/platform/services/assertCompanyAccess", async () => {
+  const { createAssertCompanyAccessMock } = await import("../../helpers/assert-company-access-mock");
+  return { assertCompanyAccess: createAssertCompanyAccessMock(companyRepository) };
+});
 vi.mock("../../../src/config/env", () => ({ env: { frontend: { FRONTEND_URL: "http://localhost" } } }));
 vi.mock("mongoose", () => ({ default: { startSession: vi.fn().mockResolvedValue(session) } }));
 vi.mock("../../../src/modules/platform/services/PlatformSettingsService", () => ({

@@ -121,6 +121,21 @@ export const HttpMessages = {
     "A empresa está desactivada. Esta operação não está disponível.",
   COMPANY_INACTIVE_ACCESS:
     "A empresa está desactivada. O acesso ao sistema não está disponível.",
+  COMPANY_ACCESS_DENIED:
+    "A empresa não está autorizada para esta operação.",
+  ADMIN_SUSPENSION_CREATED: "Suspensão administrativa registada.",
+  ADMIN_SUSPENSION_LIFTED: "Suspensão administrativa levantada.",
+  ADMIN_SUSPENSION_EXISTS: "Já existe uma suspensão administrativa activa.",
+  ADMIN_SUSPENSION_NOT_FOUND: "Não existe suspensão administrativa activa.",
+  ADMIN_SUSPENSION_INVALID: "A suspensão administrativa é inválida.",
+  FINANCIAL_EXCEPTION_CREATED: "Excepção financeira registada.",
+  FINANCIAL_EXCEPTION_INVALID: "A excepção financeira é inválida.",
+  FINANCIAL_EXCEPTION_EXISTS: "Já existe uma excepção financeira válida.",
+  FINANCIAL_EXCEPTION_CANCEL_LIMIT:
+    "A excepção financeira não pode ultrapassar o cancelamento agendado.",
+  COMPANY_ACCESS_FOUND: "Estado de autorização encontrado.",
+  ADMIN_SUSPENSIONS_FOUND: "Suspensões administrativas encontradas.",
+  FINANCIAL_EXCEPTIONS_FOUND: "Excepções financeiras encontradas.",
   COMPANY_FIRST_ACTIVATION_REQUIRED:
     "A primeira activação ocorre automaticamente no início do período experimental.",
   COMPANY_OPERATION_REQUEST_REQUIRED:

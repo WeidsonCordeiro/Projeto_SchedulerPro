@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { companyRepository } = vi.hoisted(() => ({
-  companyRepository: { findById: vi.fn() },
+const { assertCompanyAccess } = vi.hoisted(() => ({
+  assertCompanyAccess: vi.fn(),
 }));
 
-vi.mock("../../../src/modules/companies/repositories/CompanyRepository", () => ({
-  default: companyRepository,
+vi.mock("../../../src/modules/platform/services/assertCompanyAccess", () => ({
+  assertCompanyAccess,
 }));
 
 import RequireOperationalCompanyMiddleware from "../../../src/middlewares/require-operational-company.middleware";
@@ -15,6 +15,7 @@ import { HttpMessages } from "../../../src/constants/http-messages";
 describe("RequireOperationalCompanyMiddleware", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    assertCompanyAccess.mockResolvedValue(undefined);
   });
 
   it("rejeita pedido sem utilizador autenticado", async () => {
@@ -29,8 +30,7 @@ describe("RequireOperationalCompanyMiddleware", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it("continua quando a empresa está activa", async () => {
-    companyRepository.findById.mockResolvedValue({ isActive: true });
+  it("continua quando a política autoriza a operação", async () => {
     const next = vi.fn();
     const req = { user: { companyId: "507f1f77bcf86cd799439011" } } as never;
     await RequireOperationalCompanyMiddleware.requireOperationalCompany(
@@ -38,11 +38,16 @@ describe("RequireOperationalCompanyMiddleware", () => {
       {} as never,
       next,
     );
+    expect(assertCompanyAccess).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "TENANT_OPERATE" }),
+    );
     expect(next).toHaveBeenCalledOnce();
   });
 
-  it("bloqueia operações quando a empresa está desactivada", async () => {
-    companyRepository.findById.mockResolvedValue({ isActive: false });
+  it("bloqueia operações quando a política recusa", async () => {
+    assertCompanyAccess.mockRejectedValue(
+      new AppError(HttpMessages.COMPANY_INACTIVE_OPERATION, 403),
+    );
     const next = vi.fn();
     const req = { user: { companyId: "507f1f77bcf86cd799439011" } } as never;
     await expect(
@@ -59,7 +64,6 @@ describe("RequireOperationalCompanyMiddleware", () => {
   });
 
   it("permite ao OWNER consultar com a empresa desactivada na excepção de notificações", async () => {
-    companyRepository.findById.mockResolvedValue({ isActive: false });
     const next = vi.fn();
     const req = {
       user: { companyId: "507f1f77bcf86cd799439011", role: "OWNER" },
@@ -69,11 +73,16 @@ describe("RequireOperationalCompanyMiddleware", () => {
       {} as never,
       next,
     );
+    expect(assertCompanyAccess).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "OWNER_ADMIN_READ" }),
+    );
     expect(next).toHaveBeenCalledOnce();
   });
 
-  it("bloqueia ADMIN na excepção de notificações quando a empresa está desactivada", async () => {
-    companyRepository.findById.mockResolvedValue({ isActive: false });
+  it("bloqueia ADMIN na excepção de notificações quando a política recusa", async () => {
+    assertCompanyAccess.mockRejectedValue(
+      new AppError(HttpMessages.COMPANY_INACTIVE_OPERATION, 403),
+    );
     const next = vi.fn();
     const req = {
       user: { companyId: "507f1f77bcf86cd799439011", role: "ADMIN" },
