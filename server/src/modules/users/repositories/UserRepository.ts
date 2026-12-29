@@ -191,7 +191,7 @@ class UserRepository {
   public async deactivate(id: string) {
     return User.findOneAndUpdate(
       { _id: id, deletedAt: null },
-      { isActive: false },
+      { isActive: false, companyDeactivationSuspended: false },
       { new: true },
     );
   }

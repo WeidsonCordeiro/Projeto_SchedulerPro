@@ -222,12 +222,6 @@ describe("EmployeesPage", () => {
     fireEvent.change(within(dialog).getByLabelText("E-mail"), {
       target: { value: "bruno@example.com" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Palavra-passe"), {
-      target: { value: "secret123" },
-    });
-    fireEvent.change(within(dialog).getByLabelText("Confirmação da palavra-passe"), {
-      target: { value: "secret123" },
-    });
     fireEvent.click(
       within(dialog).getByRole("button", { name: /criar funcionário/i }),
     );
@@ -238,8 +232,6 @@ describe("EmployeesPage", () => {
     expect(employeesApi.createEmployee).toHaveBeenCalledWith({
       name: "Bruno Lima",
       email: "bruno@example.com",
-      password: "secret123",
-      confirmPassword: "secret123",
       role: "EMPLOYEE",
     });
     expect(employeesApi.getEmployees).toHaveBeenCalledTimes(2);

@@ -19,6 +19,7 @@ export const HttpMessages = {
   INVALID_CREDENTIALS: "Email ou senha inválidos.",
   PASSWORD_CHANGE_REQUIRED: "É necessário alterar a senha antes de prosseguir.",
   TIMEZONE_INVALID: "Timezone IANA inválido.",
+  TIMEZONE_REQUIRED: "O timezone é obrigatório.",
 
   /*Usuario*/
   USER_DISABLED: "Usuário desativado.",
@@ -49,6 +50,51 @@ export const HttpMessages = {
   EMAIL_ALREADY_EXISTS: "Já existe um usuário com este e-mail.",
 
   LOGOUT_SUCCESS: "Logout realizado com sucesso.",
+  PLATFORM_MFA_REQUIRED: "É necessário configurar o MFA antes do acesso administrativo.",
+  PLATFORM_MFA_INVALID: "Código MFA inválido.",
+  PLATFORM_ACTIVATION_INVALID: "Token de activação inválido.",
+  PLATFORM_INITIAL_ADMIN_REFUSED:
+    "A criação inicial do administrador global foi recusada.",
+  PLATFORM_ADMIN_DISABLED: "Administrador global desactivado.",
+  PLATFORM_ACTIVATION_EMAIL_FAILED:
+    "O administrador foi criado, mas o e-mail de activação não foi enviado. Execute npm run reissue:platform-activation.",
+  PLATFORM_ACTIVATION_REISSUE_REFUSED:
+    "A reemissão do token de activação foi recusada.",
+  PLATFORM_ACTIVATION_REISSUE_EMAIL_FAILED:
+    "O token de activação foi reemitido, mas o e-mail não foi enviado. Execute novamente npm run reissue:platform-activation.",
+  PLATFORM_REGISTRATION_NOT_FOUND: "Registo não encontrado.",
+  PLATFORM_REGISTRATION_DECISION_REFUSED:
+    "A decisão sobre o registo foi recusada.",
+  PLATFORM_TRIAL_EXTENSION_REFUSED: "A extensão do teste foi recusada.",
+  PRICE_BOOK_FOUND: "Tabela de preços encontrada.",
+  PRICE_BOOK_UPDATED: "Tabela de preços actualizada.",
+  PRICE_BOOK_UNAVAILABLE:
+    "Não existe preço activo para o país comercial da empresa.",
+  PRICE_BOOK_INVALID: "A alteração da tabela de preços foi recusada.",
+  SUBSCRIPTIONS_FOUND: "Assinaturas encontradas.",
+  SUBSCRIPTION_FOUND: "Assinatura encontrada.",
+  BILLING_FOUND: "Informação comercial encontrada.",
+  PAYMENTS_FOUND: "Pagamentos encontrados.",
+  PAYMENT_SUBMITTED: "Pagamento submetido.",
+  PAYMENT_CONFIRMED: "Pagamento confirmado.",
+  PAYMENT_REJECTED: "Pagamento rejeitado.",
+  PAYMENT_NOT_FOUND: "Pagamento não encontrado.",
+  PAYMENT_INVALID: "O pagamento não é válido.",
+  PAYMENT_METHOD_INVALID: "O método de pagamento não é válido para o país da empresa.",
+  PAYMENT_PENDING_EXISTS: "Já existe um pagamento submetido a aguardar decisão.",
+  PAYMENT_IDEMPOTENCY_CONFLICT:
+    "A chave de idempotência já foi usada com dados diferentes.",
+  PAYMENT_CONFIRMATION_REFUSED: "A confirmação do pagamento foi recusada.",
+  PAYMENT_REJECTION_REFUSED: "A rejeição do pagamento foi recusada.",
+  FOUNDER_COUNTER_FOUND: "Vagas de fundador encontradas.",
+  COMMERCIAL_DATA_MISSING:
+    "A empresa não tem dados comerciais suficientes para esta operação.",
+  CURRENCY_MISMATCH: "A moeda do pedido não corresponde à moeda comercial da empresa.",
+  COUNTRY_INVALID: "O país deve ser PT ou BR.",
+  REGISTER_PENDING_EMAIL:
+    "Conta criada. Confirme o e-mail para continuar.",
+  RESEND_VERIFICATION:
+    "Se a conta existir e o e-mail ainda não estiver confirmado, será enviado um novo e-mail de confirmação.",
 
   INVALID_USER: "Usuário inválido.",
   PASSWORD_CHANGED: "Senha alterada com sucesso.",
@@ -75,6 +121,55 @@ export const HttpMessages = {
     "A empresa está desactivada. Esta operação não está disponível.",
   COMPANY_INACTIVE_ACCESS:
     "A empresa está desactivada. O acesso ao sistema não está disponível.",
+  COMPANY_ACCESS_DENIED:
+    "A empresa não está autorizada para esta operação.",
+  ADMIN_SUSPENSION_CREATED: "Suspensão administrativa registada.",
+  ADMIN_SUSPENSION_LIFTED: "Suspensão administrativa levantada.",
+  ADMIN_SUSPENSION_EXISTS: "Já existe uma suspensão administrativa activa.",
+  ADMIN_SUSPENSION_NOT_FOUND: "Não existe suspensão administrativa activa.",
+  ADMIN_SUSPENSION_INVALID: "A suspensão administrativa é inválida.",
+  FINANCIAL_EXCEPTION_CREATED: "Excepção financeira registada.",
+  FINANCIAL_EXCEPTION_INVALID: "A excepção financeira é inválida.",
+  FINANCIAL_EXCEPTION_EXISTS: "Já existe uma excepção financeira válida.",
+  FINANCIAL_EXCEPTION_CANCEL_LIMIT:
+    "A excepção financeira não pode ultrapassar o cancelamento agendado.",
+  SUBSCRIPTION_CANCELLED: "Cancelamento comercial registado.",
+  SUBSCRIPTION_CANCEL_EXISTS: "O cancelamento comercial já está registado.",
+  SUBSCRIPTION_CANCEL_INCONSISTENT:
+    "Os períodos pagos não coincidem com a assinatura. O cancelamento não foi aplicado.",
+  SUBSCRIPTION_NOT_CANCELLABLE:
+    "Não existe uma contratação vigente para cancelar.",
+  PAYMENT_CANCEL_LIMIT:
+    "O pagamento não pode prolongar a contratação para além do cancelamento agendado.",
+  REENTRY_REQUESTED: "Pedido de reentrada registado.",
+  REENTRY_REQUESTS_FOUND: "Pedidos de reentrada encontrados.",
+  REENTRY_DECIDED: "Pedido de reentrada decidido.",
+  REENTRY_NOT_AVAILABLE:
+    "A reentrada só está disponível depois do cancelamento efectivo.",
+  REENTRY_PENDING_EXISTS: "Já existe um pedido de reentrada pendente.",
+  REENTRY_DECISION_REFUSED: "A decisão de reentrada não pode ser aplicada.",
+  REENTRY_INVALID: "O pedido de reentrada é inválido.",
+  COMPANY_ACCESS_FOUND: "Estado de autorização encontrado.",
+  ADMIN_SUSPENSIONS_FOUND: "Suspensões administrativas encontradas.",
+  FINANCIAL_EXCEPTIONS_FOUND: "Excepções financeiras encontradas.",
+  COMPANY_FIRST_ACTIVATION_REQUIRED:
+    "A primeira activação ocorre automaticamente no início do período experimental.",
+  COMPANY_OPERATION_REQUEST_REQUIRED:
+    "A alteração operacional da empresa passa a ser feita por pedido ao administrador global.",
+  OPERATION_REQUEST_CREATED: "Pedido operacional registado.",
+  OPERATION_REQUESTS_FOUND: "Pedidos operacionais encontrados.",
+  OPERATION_REQUEST_DECIDED: "Pedido operacional decidido.",
+  OPERATION_REQUEST_PENDING_EXISTS:
+    "Já existe um pedido pendente deste tipo para a empresa.",
+  OPERATION_REQUEST_INVALID:
+    "O pedido operacional não é válido para o estado actual da empresa.",
+  OPERATION_REQUEST_NOT_FOUND: "Pedido operacional não encontrado.",
+  OPERATION_REQUEST_DECISION_REFUSED:
+    "A decisão deste pedido operacional foi recusada.",
+  OPERATION_REQUEST_STALE:
+    "O pedido operacional já não é compatível com o estado actual da empresa.",
+  OPERATION_REQUEST_STATUS_INVALID:
+    "O estado do pedido deve ser pending, approved ou rejected.",
   COMPANY_LOGO_UPDATED: "Logo da empresa atualizada com sucesso.",
   COMPANY_LOGO_REMOVED: "Logo da empresa removida com sucesso.",
 

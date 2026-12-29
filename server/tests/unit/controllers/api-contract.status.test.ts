@@ -37,9 +37,7 @@ function response() {
 describe("API contract - status e resposta de autenticacao", () => {
   it("retorna 201 e mustChangePassword no registro", async () => {
     authRegister.mockResolvedValueOnce({
-      user: { id: "user-1", role: "OWNER" },
-      tokens: { accessToken: "access", refreshToken: "refresh" },
-      mustChangePassword: false,
+      email: "owner@example.com",
     });
 
     const { default: AuthController } = await import(
@@ -50,10 +48,12 @@ describe("API contract - status e resposta de autenticacao", () => {
     await AuthController.register({ body: {} } as never, res);
 
     expect(res.status).toHaveBeenCalledWith(201);
+    expect(setAccessToken).not.toHaveBeenCalled();
+    expect(setRefreshToken).not.toHaveBeenCalled();
     expect((res.status as ReturnType<typeof vi.fn>).mock.results[0].value.json)
       .toHaveBeenCalledWith(expect.objectContaining({
         success: true,
-        data: expect.objectContaining({ mustChangePassword: false }),
+        data: expect.objectContaining({ email: "owner@example.com" }),
       }));
   });
 

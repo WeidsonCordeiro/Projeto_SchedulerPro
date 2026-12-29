@@ -18,4 +18,10 @@ describe("redactPublicAppointmentToken", () => {
     expect(redactPublicAppointmentToken("/api/public/appointments"))
       .toBe("/api/public/appointments");
   });
+
+  it("redacts activation tokens that appear in query strings", () => {
+    expect(
+      redactPublicAppointmentToken("/api/platform/activate?token=raw-activation-token"),
+    ).toBe("/api/platform/activate?token=[REDACTED]");
+  });
 });

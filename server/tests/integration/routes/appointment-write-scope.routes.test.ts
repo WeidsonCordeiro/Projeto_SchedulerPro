@@ -128,6 +128,11 @@ vi.mock("../../../src/modules/availability/services/AvailabilityService", () => 
   default: availabilityService,
 }));
 
+vi.mock("../../../src/modules/platform/services/assertCompanyAccess", async () => {
+  const { createAssertCompanyAccessMock } = await import("../../helpers/assert-company-access-mock");
+  return { assertCompanyAccess: createAssertCompanyAccessMock(companyRepository) };
+});
+
 import app from "../../../src/app";
 import { Role } from "../../../src/constants/roles";
 import { AppointmentStatus } from "../../../src/constants/appointment-status";

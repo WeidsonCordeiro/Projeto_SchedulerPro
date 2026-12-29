@@ -23,7 +23,7 @@ export function notFoundMiddleware(
 ): void {
   next(
     new AppError(
-      `Rota ${req.method} ${req.originalUrl} não encontrada.`,
+      `Rota ${req.method} não encontrada.`,
       HttpStatus.NOT_FOUND
     )
   );

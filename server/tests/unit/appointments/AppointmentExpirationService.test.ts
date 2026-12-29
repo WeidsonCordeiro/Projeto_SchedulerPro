@@ -5,7 +5,7 @@ const { appointmentRepository, companyRepository, logger } = vi.hoisted(() => ({
     cancelOverdueScheduled: vi.fn(),
   },
   companyRepository: {
-    findAllActiveNotDeleted: vi.fn(),
+    findAllNotDeleted: vi.fn(),
   },
   logger: {
     system: vi.fn(),
@@ -25,6 +25,11 @@ vi.mock("../../../src/modules/companies/repositories/CompanyRepository", () => (
 vi.mock("../../../src/providers/logger/Logger", () => ({
   default: logger,
 }));
+vi.mock("../../../src/modules/platform/services/CompanyAccessPolicy", () => ({
+  default: {
+    evaluate: vi.fn().mockResolvedValue({ allowed: true, reasons: [] }),
+  },
+}));
 
 import AppointmentExpirationService from "../../../src/modules/appointments/services/AppointmentExpirationService";
 
@@ -43,12 +48,12 @@ function companyDoc(id: string) {
 describe("AppointmentExpirationService.processOverdueForAllCompanies", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    companyRepository.findAllActiveNotDeleted.mockResolvedValue([]);
+    companyRepository.findAllNotDeleted.mockResolvedValue([]);
     appointmentRepository.cancelOverdueScheduled.mockResolvedValue(0);
   });
 
   it("processa empresas ativas retornadas pelo repositório", async () => {
-    companyRepository.findAllActiveNotDeleted.mockResolvedValue([
+    companyRepository.findAllNotDeleted.mockResolvedValue([
       companyDoc(companyIdA),
       companyDoc(companyIdB),
     ]);
@@ -83,13 +88,13 @@ describe("AppointmentExpirationService.processOverdueForAllCompanies", () => {
   });
 
   it("empresas inativas ou eliminadas não são retornadas pelo repositório", async () => {
-    companyRepository.findAllActiveNotDeleted.mockResolvedValue([
+    companyRepository.findAllNotDeleted.mockResolvedValue([
       companyDoc(companyIdA),
     ]);
 
     await AppointmentExpirationService.processOverdueForAllCompanies(now);
 
-    expect(companyRepository.findAllActiveNotDeleted).toHaveBeenCalledTimes(1);
+    expect(companyRepository.findAllNotDeleted).toHaveBeenCalledTimes(1);
     expect(appointmentRepository.cancelOverdueScheduled).toHaveBeenCalledTimes(1);
     expect(appointmentRepository.cancelOverdueScheduled).toHaveBeenCalledWith(
       companyIdA,
@@ -98,7 +103,7 @@ describe("AppointmentExpirationService.processOverdueForAllCompanies", () => {
   });
 
   it("usa o mesmo instante now em todas as chamadas", async () => {
-    companyRepository.findAllActiveNotDeleted.mockResolvedValue([
+    companyRepository.findAllNotDeleted.mockResolvedValue([
       companyDoc(companyIdA),
       companyDoc(companyIdB),
     ]);
@@ -111,7 +116,7 @@ describe("AppointmentExpirationService.processOverdueForAllCompanies", () => {
   });
 
   it("soma os modifiedCount retornados pelo repositório", async () => {
-    companyRepository.findAllActiveNotDeleted.mockResolvedValue([
+    companyRepository.findAllNotDeleted.mockResolvedValue([
       companyDoc(companyIdA),
       companyDoc(companyIdB),
     ]);
@@ -123,7 +128,7 @@ describe("AppointmentExpirationService.processOverdueForAllCompanies", () => {
   });
 
   it("continua após falha em uma empresa e regista erro", async () => {
-    companyRepository.findAllActiveNotDeleted.mockResolvedValue([
+    companyRepository.findAllNotDeleted.mockResolvedValue([
       companyDoc(companyIdA),
       companyDoc(companyIdB),
     ]);
@@ -146,7 +151,7 @@ describe("AppointmentExpirationService.processOverdueForAllCompanies", () => {
   });
 
   it("propaga falha ao listar empresas", async () => {
-    companyRepository.findAllActiveNotDeleted.mockRejectedValue(
+    companyRepository.findAllNotDeleted.mockRejectedValue(
       new Error("list failed"),
     );
 
@@ -159,7 +164,7 @@ describe("AppointmentExpirationService.processOverdueForAllCompanies", () => {
   });
 
   it("regista resumo estruturado em Logger.system", async () => {
-    companyRepository.findAllActiveNotDeleted.mockResolvedValue([
+    companyRepository.findAllNotDeleted.mockResolvedValue([
       companyDoc(companyIdA),
     ]);
     appointmentRepository.cancelOverdueScheduled.mockResolvedValue(2);

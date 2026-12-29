@@ -141,6 +141,24 @@ vi.mock("../api/endpoints/clientInvites.api", () => ({
   },
 }));
 
+vi.mock("../api/endpoints/platform.api", () => ({
+  default: {
+    login: vi.fn(),
+    me: vi.fn().mockRejectedValue(new Error("unauthenticated")),
+    logout: vi.fn(),
+    beginActivation: vi.fn().mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        email: "admin@example.com",
+        secret: "JBSWY3DPEHPK3PXP",
+        otpauthUrl: "otpauth://totp/SchedulerPro",
+      },
+    }),
+    confirmActivation: vi.fn(),
+  },
+}));
+
 vi.mock("../api/endpoints/company.api", () => ({
   default: {
     getCompany: vi.fn().mockResolvedValue({
@@ -583,6 +601,32 @@ describe("AppRoutes", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /esqueceu a palavra-passe/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /administração da plataforma/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /platform\/login/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("abre /platform/login por URL directa sem botão no login da empresa", async () => {
+    renderAt("/platform/login", { isInitializing: false });
+
+    expect(
+      await screen.findByRole("heading", {
+        name: /administração da plataforma/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("abre /platform/activate por URL directa", async () => {
+    renderAt("/platform/activate?token=abc", { isInitializing: false });
+
+    expect(
+      await screen.findByRole("heading", {
+        name: /activar administrador global/i,
+      }),
     ).toBeInTheDocument();
   });
 

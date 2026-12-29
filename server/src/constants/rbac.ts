@@ -25,6 +25,11 @@ export const RolePermissions: Record<Role, Permission[]> = {
     Permission.COMPANY_DELETE,
     Permission.COMPANY_ACTIVATE,
     Permission.COMPANY_DEACTIVATE,
+    Permission.COMPANY_OPERATION_REQUEST,
+    Permission.COMPANY_BILLING_READ,
+    Permission.COMPANY_PAYMENT_SUBMIT,
+    Permission.COMPANY_SUBSCRIPTION_CANCEL,
+    Permission.COMPANY_REENTRY_REQUEST,
 
     Permission.CLIENT_CREATE,
     Permission.CLIENT_READ,

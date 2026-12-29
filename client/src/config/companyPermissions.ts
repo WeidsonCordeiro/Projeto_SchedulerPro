@@ -6,6 +6,7 @@ export interface CompanyAbilities {
   canActivate: boolean;
   canDeactivate: boolean;
   canDelete: boolean;
+  canManageBilling: boolean;
 }
 
 /**
@@ -14,8 +15,9 @@ export interface CompanyAbilities {
  *
  *  - COMPANY_READ        (GET /companies)           -> OWNER, ADMIN
  *  - COMPANY_UPDATE      (PATCH /companies/:id)     -> OWNER, ADMIN
- *  - COMPANY_ACTIVATE    (PATCH .../activate)       -> OWNER
- *  - COMPANY_DEACTIVATE  (PATCH .../deactivate)     -> OWNER
+ *  - COMPANY_OPERATION_REQUEST (pedidos operacionais) -> OWNER
+ *  - COMPANY_ACTIVATE / COMPANY_DEACTIVATE deixam de executar a alteração directa
+ *  - COMPANY_BILLING_READ / COMPANY_PAYMENT_SUBMIT -> OWNER
  *  - COMPANY_DELETE      (DELETE /companies/:id)    -> OWNER
  *  - MANAGER, EMPLOYEE e CLIENT não possuem nenhuma permissão de empresa.
  *
@@ -25,6 +27,7 @@ const CAN_VIEW_ROLES: Role[] = ["OWNER", "ADMIN"];
 const CAN_UPDATE_ROLES: Role[] = ["OWNER", "ADMIN"];
 const CAN_LIFECYCLE_ROLES: Role[] = ["OWNER"];
 const CAN_DELETE_ROLES: Role[] = ["OWNER"];
+const CAN_MANAGE_BILLING_ROLES: Role[] = ["OWNER"];
 
 export function getCompanyAbilities(role: Role | null): CompanyAbilities {
   if (!role) {
@@ -34,6 +37,7 @@ export function getCompanyAbilities(role: Role | null): CompanyAbilities {
       canActivate: false,
       canDeactivate: false,
       canDelete: false,
+      canManageBilling: false,
     };
   }
 
@@ -45,5 +49,6 @@ export function getCompanyAbilities(role: Role | null): CompanyAbilities {
     canActivate: canLifecycle,
     canDeactivate: canLifecycle,
     canDelete: CAN_DELETE_ROLES.includes(role),
+    canManageBilling: CAN_MANAGE_BILLING_ROLES.includes(role),
   };
 }

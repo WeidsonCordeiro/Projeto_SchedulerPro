@@ -13,4 +13,4 @@
 import { CreateCompanyDto } from "./dto/CreateCompany.dto";
 
 export { CreateCompanyDto } from "./dto/CreateCompany.dto";
-export type UpdateCompanyDto = Partial<CreateCompanyDto>;
+export type UpdateCompanyDto = Partial<Pick<CreateCompanyDto, "name" | "timezone">>;

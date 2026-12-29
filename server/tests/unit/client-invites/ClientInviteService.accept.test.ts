@@ -51,6 +51,9 @@ vi.mock(
   () => ({ default: notificationDispatcher }),
 );
 vi.mock("../../../src/providers/logger/Logger", () => ({ default: logger }));
+vi.mock("../../../src/modules/platform/services/assertCompanyAccess", () => ({
+  assertCompanyAccess: vi.fn().mockResolvedValue(undefined),
+}));
 
 import ClientInviteService from "../../../src/modules/client-invites/services/ClientInviteService";
 import ClientInviteTokenProvider from "../../../src/providers/security/ClientInviteTokenProvider";

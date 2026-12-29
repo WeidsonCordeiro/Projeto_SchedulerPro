@@ -30,6 +30,8 @@ vi.mock("../../../src/middlewares/require-operational-company.middleware", () =>
   default: {
     requireOperationalCompany: (_req: express.Request, _res: express.Response, next: express.NextFunction) =>
       next(),
+    requireOperationalCompanyOrOwner: (_req: express.Request, _res: express.Response, next: express.NextFunction) =>
+      next(),
   },
 }));
 
@@ -66,8 +68,6 @@ describe("POST /users - createUserValidator", () => {
     const response = await request(app).post("/users").send({
       name: "",
       email: "email-invalido",
-      password: "123",
-      confirmPassword: "456",
       role: "EMPLOYEE",
     });
 
@@ -87,8 +87,6 @@ describe("POST /users - createUserValidator", () => {
     const response = await request(app).post("/users").send({
       name: "Utilizador Teste",
       email: "user@example.com",
-      password: "password123",
-      confirmPassword: "password123",
       role: "EMPLOYEE",
     });
 

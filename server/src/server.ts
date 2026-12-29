@@ -21,6 +21,8 @@ import Database from "./providers/database";
 import Logger from "./providers/logger";
 import ReminderScheduler from "./modules/reminders/scheduler/ReminderScheduler";
 import AppointmentExpirationScheduler from "./modules/appointments/scheduler/AppointmentExpirationScheduler";
+import SubscriptionStatusScheduler from "./modules/platform/scheduler/SubscriptionStatusScheduler";
+import PriceBookService from "./modules/platform/services/PriceBookService";
 import { resolveTrustProxy } from "./config/resolveTrustProxy";
 
 let server: ReturnType<typeof app.listen>;
@@ -38,6 +40,8 @@ async function startServer() {
      */
     ReminderScheduler.start();
     AppointmentExpirationScheduler.start();
+    await PriceBookService.ensureInitialCatalog();
+    SubscriptionStatusScheduler.start();
 
     server = app.listen(env.app.PORT, () => {
       Logger.success(`API iniciada na porta ${env.app.PORT}`);
@@ -65,6 +69,7 @@ async function shutdown(signal: string): Promise<void> {
 
   try {
     await AppointmentExpirationScheduler.stop();
+    await SubscriptionStatusScheduler.stop();
 
     if (server) {
       await new Promise<void>((resolve, reject) => {

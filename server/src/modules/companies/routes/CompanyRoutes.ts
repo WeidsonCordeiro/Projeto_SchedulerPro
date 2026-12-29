@@ -18,6 +18,11 @@ import { Permission } from "../../../constants/permissions";
 import PasswordChangeMiddleware from "../../../middlewares/require-password-change.middleware";
 import { validateObjectId } from "../../../middlewares/object-id.middleware";
 import { updateCompanyValidator } from "../validators/update-company.validator";
+import { createOperationRequestValidator } from "../validators/operation-request.validator";
+import CompanyOperationRequestController from "../controllers/CompanyOperationRequestController";
+import CompanyBillingController from "../controllers/CompanyBillingController";
+import CompanyCommercialLifecycleController from "../controllers/CompanyCommercialLifecycleController";
+import { submitPaymentValidator } from "../validators/payment.validator";
 import { validateRequest } from "../../../middlewares/validation.middleware";
 import { uploadSingleImage } from "../../../providers/images/imageUpload.middleware";
 import RequireOperationalCompanyMiddleware from "../../../middlewares/require-operational-company.middleware";
@@ -60,6 +65,91 @@ router.delete(
   PasswordChangeMiddleware.requirePasswordChangeCompleted,
   hasPermission(Permission.COMPANY_DELETE),
   CompanyController.delete,
+);
+
+router.get(
+  "/:id/access",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_BILLING_READ),
+  CompanyBillingController.getAccess,
+);
+
+router.get(
+  "/:id/billing",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_BILLING_READ),
+  CompanyBillingController.getBilling,
+);
+
+router.get(
+  "/:id/payments",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_BILLING_READ),
+  CompanyBillingController.listPayments,
+);
+
+router.post(
+  "/:id/subscription/cancel",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_SUBSCRIPTION_CANCEL),
+  CompanyCommercialLifecycleController.cancel,
+);
+
+router.get(
+  "/:id/reentry",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_REENTRY_REQUEST),
+  CompanyCommercialLifecycleController.listReentry,
+);
+
+router.post(
+  "/:id/reentry",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_REENTRY_REQUEST),
+  CompanyCommercialLifecycleController.requestReentry,
+);
+
+router.post(
+  "/:id/payments",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_PAYMENT_SUBMIT),
+  submitPaymentValidator,
+  validateRequest,
+  CompanyBillingController.submitPayment,
+);
+
+router.get(
+  "/:id/operation-requests",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_OPERATION_REQUEST),
+  CompanyOperationRequestController.list,
+);
+
+router.post(
+  "/:id/operation-requests",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_OPERATION_REQUEST),
+  createOperationRequestValidator,
+  validateRequest,
+  CompanyOperationRequestController.create,
 );
 
 router.patch(

@@ -31,7 +31,8 @@ const { userRepository, imageProvider, userMapper, loggerMock, otherMocks } = vi
     companyRepository: { findById: vi.fn() },
     passwordProvider: { hash: vi.fn() },
     resendProvider: { send: vi.fn() },
-    jwtProvider: { generateEmailVerificationToken: vi.fn() },
+    jwtProvider: { generateEmailVerificationToken: vi.fn(), generateResetPasswordToken: vi.fn() },
+    passwordResetRepository: { create: vi.fn() },
   },
 }));
 
@@ -43,6 +44,7 @@ vi.mock("../../../src/modules/companies/repositories/CompanyRepository", () => (
 vi.mock("../../../src/providers/security/PasswordProvider", () => ({ default: otherMocks.passwordProvider }));
 vi.mock("../../../src/providers/mail/ResendProvider", () => ({ default: otherMocks.resendProvider }));
 vi.mock("../../../src/providers/security/JwtProvider", () => ({ default: otherMocks.jwtProvider }));
+vi.mock("../../../src/modules/auth/repositories/PasswordResetRepository", () => ({ default: otherMocks.passwordResetRepository }));
 vi.mock("../../../src/providers/mail/templates/welcome.template", () => ({ welcomeTemplate: vi.fn(() => "html") }));
 vi.mock("../../../src/config/env", () => ({ env: { frontend: { FRONTEND_URL: "http://localhost" } } }));
 

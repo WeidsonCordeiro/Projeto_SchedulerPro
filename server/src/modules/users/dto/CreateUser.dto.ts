@@ -15,7 +15,5 @@ import { Role } from "../../../constants/roles";
 export interface CreateUserDto {
   name: string;
   email: string;
-  password: string;
-  confirmPassword: string;
   role: Role;
 }

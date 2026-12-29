@@ -54,6 +54,7 @@ import { AppointmentStatus } from "../../../constants/appointment-status";
 import { ErrorCode } from "../../../constants/error-codes";
 import AvailabilityService from "../../availability/services/AvailabilityService";
 import PublicBookingEligibility from "../../public-booking/services/PublicBookingEligibility";
+import { assertCompanyAccess } from "../../platform/services/assertCompanyAccess";
 import NotificationDispatcher from "../../notifications/services/NotificationDispatcher";
 import PublicAppointmentTokenProvider from "../../../providers/security/PublicAppointmentTokenProvider";
 import { NotificationType } from "../../notifications";
@@ -187,9 +188,12 @@ class AppointmentService {
       throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
     }
 
-    if (!company.isActive) {
-      throw new AppError(HttpMessages.COMPANY_INACTIVE, HttpStatus.BAD_REQUEST);
-    }
+    await assertCompanyAccess({
+      companyId,
+      operation: "TENANT_OPERATE",
+      deniedMessage: HttpMessages.COMPANY_INACTIVE,
+      deniedStatus: HttpStatus.BAD_REQUEST,
+    });
   }
 
   /**
@@ -203,9 +207,12 @@ class AppointmentService {
       throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
     }
 
-    if (!company.isActive) {
-      throw new AppError(HttpMessages.COMPANY_INACTIVE, HttpStatus.BAD_REQUEST);
-    }
+    await assertCompanyAccess({
+      companyId,
+      operation: "TENANT_OPERATE",
+      deniedMessage: HttpMessages.COMPANY_INACTIVE,
+      deniedStatus: HttpStatus.BAD_REQUEST,
+    });
   }
 
   /**
@@ -1231,6 +1238,13 @@ class AppointmentService {
 
     const companyId = appointment.companyId.toString();
 
+    await assertCompanyAccess({
+      companyId,
+      operation: "PUBLIC_RESCHEDULE",
+      deniedMessage: HttpMessages.COMPANY_INACTIVE,
+      deniedStatus: HttpStatus.BAD_REQUEST,
+    });
+
     /**
      * ----------------------------------------------------------
      * Serviço: recalcula a duração (e portanto o `endAt`).
@@ -1380,6 +1394,13 @@ class AppointmentService {
    */
   public async cancelPublicByToken(token: unknown) {
     const appointment = await this.resolveByPublicToken(token);
+
+    await assertCompanyAccess({
+      companyId: appointment.companyId.toString(),
+      operation: "PUBLIC_CANCEL_EXISTING",
+      deniedMessage: HttpMessages.COMPANY_NOT_FOUND,
+      deniedStatus: HttpStatus.NOT_FOUND,
+    });
 
     /**
      * Já cancelado: resposta idempotente.

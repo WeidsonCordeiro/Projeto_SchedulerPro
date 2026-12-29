@@ -1,6 +1,14 @@
 import { apiClient } from "../apiClient";
 import type { ApiResponse } from "../../types/api";
-import type { Company, UpdateCompanyPayload } from "../../types/company";
+import type {
+  Company,
+  CompanyAccessStatus,
+  CompanyBilling,
+  CompanyPayment,
+  OperationRequest,
+  ReentryRequest,
+  UpdateCompanyPayload,
+} from "../../types/company";
 
 export const companyApi = {
   /**
@@ -53,18 +61,75 @@ export const companyApi = {
     return data;
   },
 
-  /** PATCH /companies/:id/activate. Apenas OWNER (COMPANY_ACTIVATE). */
-  async activateCompany(id: string) {
-    const { data } = await apiClient.patch<ApiResponse<Company>>(
-      `/companies/${id}/activate`,
+  async getAccess(id: string) {
+    const { data } = await apiClient.get<ApiResponse<CompanyAccessStatus>>(
+      `/companies/${id}/access`,
     );
     return data;
   },
 
-  /** PATCH /companies/:id/deactivate. Apenas OWNER (COMPANY_DEACTIVATE). */
-  async deactivateCompany(id: string) {
-    const { data } = await apiClient.patch<ApiResponse<Company>>(
-      `/companies/${id}/deactivate`,
+  async getBilling(id: string) {
+    const { data } = await apiClient.get<ApiResponse<CompanyBilling>>(
+      `/companies/${id}/billing`,
+    );
+    return data;
+  },
+
+  async listPayments(id: string) {
+    const { data } = await apiClient.get<ApiResponse<CompanyPayment[]>>(
+      `/companies/${id}/payments`,
+    );
+    return data;
+  },
+
+  async cancelSubscription(id: string) {
+    const { data } = await apiClient.post(`/companies/${id}/subscription/cancel`);
+    return data;
+  },
+
+  async listReentry(id: string) {
+    const { data } = await apiClient.get<ApiResponse<ReentryRequest[]>>(
+      `/companies/${id}/reentry`,
+    );
+    return data;
+  },
+
+  async requestReentry(id: string) {
+    const { data } = await apiClient.post<ApiResponse<ReentryRequest>>(
+      `/companies/${id}/reentry`,
+    );
+    return data;
+  },
+
+  async submitPayment(
+    id: string,
+    payload: {
+      method: string;
+      reference?: string;
+      idempotencyKey: string;
+    },
+  ) {
+    const { data } = await apiClient.post<ApiResponse<CompanyPayment>>(
+      `/companies/${id}/payments`,
+      payload,
+    );
+    return data;
+  },
+
+  async listOperationRequests(id: string) {
+    const { data } = await apiClient.get<ApiResponse<OperationRequest[]>>(
+      `/companies/${id}/operation-requests`,
+    );
+    return data;
+  },
+
+  async createOperationRequest(
+    id: string,
+    payload: { type: "deactivate" | "reactivate"; reason?: string },
+  ) {
+    const { data } = await apiClient.post<ApiResponse<OperationRequest>>(
+      `/companies/${id}/operation-requests`,
+      payload,
     );
     return data;
   },

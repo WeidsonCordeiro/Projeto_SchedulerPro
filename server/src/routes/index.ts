@@ -30,10 +30,12 @@ import reportRoutes from "../modules/reports/routes/ReportRoutes";
 import dashboardRoutes from "../modules/dashboard/routes/DashboardRoutes";
 import notificationRoutes from "../modules/notifications/routes/NotificationRoutes";
 import publicClientInviteRoutes from "../modules/client-invites/routes/PublicClientInviteRoutes";
+import platformRoutes from "../modules/platform/routes/PlatformRoutes";
 
 const router = Router();
 
 router.use("/auth", authRoutes);
+router.use("/platform", platformRoutes);
 router.use("/users", userRoutes);
 router.use("/companies", CompanyRoutes);
 router.use("/services", serviceRoutes);

@@ -14,10 +14,21 @@ vi.mock("../../api/endpoints/company.api", () => ({
   default: {
     getCompany: vi.fn(),
     updateCompany: vi.fn(),
-    activateCompany: vi.fn(),
-    deactivateCompany: vi.fn(),
+    listOperationRequests: vi.fn().mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [],
+    }),
+    createOperationRequest: vi.fn(),
     uploadCompanyLogo: vi.fn(),
     removeCompanyLogo: vi.fn(),
+    getBilling: vi.fn().mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: null,
+    }),
+    listPayments: vi.fn(),
+    submitPayment: vi.fn(),
   },
 }));
 
@@ -70,6 +81,11 @@ describe("CompanyPage logo", () => {
       success: true,
       message: "ok",
       data: [loadedCompany],
+    });
+    vi.mocked(companyApi.listOperationRequests).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [],
     });
   });
 

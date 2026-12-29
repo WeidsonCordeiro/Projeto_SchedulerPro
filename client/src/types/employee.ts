@@ -27,8 +27,6 @@ export interface Employee {
 export interface CreateEmployeePayload {
   name: string;
   email: string;
-  password: string;
-  confirmPassword: string;
   role: EmployeeRole;
 }
 

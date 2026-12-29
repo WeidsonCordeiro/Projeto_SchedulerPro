@@ -9,6 +9,7 @@
 
 import AppointmentRepository from "../repositories/AppointmentRepository";
 import CompanyRepository from "../../companies/repositories/CompanyRepository";
+import CompanyAccessPolicy from "../../platform/services/CompanyAccessPolicy";
 import Logger from "../../../providers/logger/Logger";
 import { AppointmentExpirationRunSummary } from "../appointment-expiration.types";
 
@@ -18,7 +19,7 @@ class AppointmentExpirationService {
 
   /**
    * Cancela agendamentos `scheduled` vencidos em todas as empresas
-   * ativas e não eliminadas.
+   * não eliminadas.
    *
    * Falha ao processar uma empresa não interrompe as demais.
    */
@@ -34,11 +35,11 @@ class AppointmentExpirationService {
 
     let companies;
     try {
-      companies = await this.companyRepository.findAllActiveNotDeleted();
+      companies = await this.companyRepository.findAllNotDeleted();
     } catch (error) {
       Logger.error(
         error instanceof Error ? error : new Error(String(error)),
-        { context: "AppointmentExpirationService.findAllActiveNotDeleted" },
+        { context: "AppointmentExpirationService.findAllNotDeleted" },
       );
       throw error;
     }
@@ -47,6 +48,15 @@ class AppointmentExpirationService {
       const companyId = company._id.toString();
 
       try {
+        const decision = await CompanyAccessPolicy.evaluate({
+          companyId,
+          operation: "APPOINTMENT_EXPIRE",
+          evaluatedAt: now,
+        });
+        if (!decision.allowed) {
+          continue;
+        }
+
         const modifiedCount =
           await this.appointmentRepository.cancelOverdueScheduled(
             companyId,

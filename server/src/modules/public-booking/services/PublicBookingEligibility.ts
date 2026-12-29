@@ -50,6 +50,7 @@ import { AppError } from "../../../errors/AppError";
 import { HttpMessages } from "../../../constants/http-messages";
 import { HttpStatus } from "../../../constants/http-status";
 import { Role } from "../../../constants/roles";
+import { assertCompanyAccess } from "../../platform/services/assertCompanyAccess";
 
 /**
  * Comparação de tenant.
@@ -92,12 +93,12 @@ class PublicBookingEligibility {
       );
     }
 
-    if (!company.isActive) {
-      throw new AppError(
-        HttpMessages.COMPANY_INACTIVE,
-        HttpStatus.BAD_REQUEST,
-      );
-    }
+    await assertCompanyAccess({
+      companyId,
+      operation: "PUBLIC_BOOK",
+      deniedMessage: HttpMessages.COMPANY_INACTIVE,
+      deniedStatus: HttpStatus.BAD_REQUEST,
+    });
 
     return company;
   }

@@ -20,7 +20,7 @@ describe("authApi", () => {
       email: "owner@example.com",
       password: "password123",
       confirmPassword: "password123",
-      company: { name: "Empresa", timezone: "Europe/Lisbon" },
+      company: { name: "Empresa", timezone: "Europe/Lisbon", country: "PT" },
     });
 
     expect(apiClient.post).toHaveBeenCalledWith("/auth/register", expect.objectContaining({ email: "owner@example.com" }));

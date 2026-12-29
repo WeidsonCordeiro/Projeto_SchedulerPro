@@ -52,6 +52,14 @@ describe("VerifyEmailPage", () => {
     vi.mocked(authApi.verifyEmail).mockResolvedValue({
       success: true,
       message: "ok",
+      data: {
+        emailVerified: true,
+        approvalStatus: "pending",
+        trialStarted: false,
+        trialStartedAt: null,
+        trialEndsAt: null,
+        companyActive: false,
+      },
     });
 
     render(
@@ -60,7 +68,9 @@ describe("VerifyEmailPage", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText(/email verificado com sucesso/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/aguarda aprovação administrativa/i),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /entrar/i }),
     ).toBeInTheDocument();

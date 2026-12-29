@@ -64,3 +64,8 @@ export const authVerifyEmailRateLimit = createAuthRateLimit({
   routeKey: "GET /auth/verify-email",
   limit: 30,
 });
+
+export const authResendVerificationRateLimit = createAuthRateLimit({
+  routeKey: "POST /auth/resend-verification",
+  limit: 10,
+});

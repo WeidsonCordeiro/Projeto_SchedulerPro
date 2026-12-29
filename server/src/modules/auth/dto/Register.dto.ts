@@ -25,5 +25,5 @@ export interface RegisterDto {
   email: string;
   password: string;
   confirmPassword: string;
-  company: CreateCompanyDto;
+  company: CreateCompanyDto & { country: "BR" | "PT"; timezone: string };
 }

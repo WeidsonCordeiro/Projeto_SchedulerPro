@@ -9,6 +9,7 @@ describe("getCompanyAbilities", () => {
       canActivate: false,
       canDeactivate: false,
       canDelete: false,
+      canManageBilling: false,
     });
   });
 
@@ -19,6 +20,7 @@ describe("getCompanyAbilities", () => {
       canActivate: true,
       canDeactivate: true,
       canDelete: true,
+      canManageBilling: true,
     });
   });
 
@@ -29,6 +31,7 @@ describe("getCompanyAbilities", () => {
       canActivate: false,
       canDeactivate: false,
       canDelete: false,
+      canManageBilling: false,
     });
   });
 
@@ -39,6 +42,7 @@ describe("getCompanyAbilities", () => {
       canActivate: false,
       canDeactivate: false,
       canDelete: false,
+      canManageBilling: false,
     });
   });
 
@@ -49,6 +53,7 @@ describe("getCompanyAbilities", () => {
       canActivate: false,
       canDeactivate: false,
       canDelete: false,
+      canManageBilling: false,
     });
   });
 
@@ -59,6 +64,7 @@ describe("getCompanyAbilities", () => {
       canActivate: false,
       canDeactivate: false,
       canDelete: false,
+      canManageBilling: false,
     });
   });
 });

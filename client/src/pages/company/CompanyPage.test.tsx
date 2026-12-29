@@ -21,11 +21,18 @@ vi.mock("../../api/endpoints/company.api", () => ({
   default: {
     getCompany: vi.fn(),
     updateCompany: vi.fn(),
-    activateCompany: vi.fn(),
-    deactivateCompany: vi.fn(),
+    listOperationRequests: vi.fn(),
+    createOperationRequest: vi.fn(),
     deleteCompany: vi.fn(),
     uploadCompanyLogo: vi.fn(),
     removeCompanyLogo: vi.fn(),
+    getBilling: vi.fn(),
+    getAccess: vi.fn(),
+    listPayments: vi.fn(),
+    submitPayment: vi.fn(),
+    cancelSubscription: vi.fn(),
+    listReentry: vi.fn(),
+    requestReentry: vi.fn(),
   },
 }));
 
@@ -122,6 +129,54 @@ describe("CompanyPage", () => {
       message: "ok",
       data: [loadedCompany],
     });
+    vi.mocked(companyApi.listOperationRequests).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [],
+    });
+    vi.mocked(companyApi.getAccess).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        ownerReadAllowed: true,
+        operationalAllowed: true,
+        reason: null,
+        reasons: [],
+        evaluatedAt: "2026-12-28T00:00:00.000Z",
+      },
+    });
+    vi.mocked(companyApi.listReentry).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [],
+    });
+    vi.mocked(companyApi.getBilling).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        companyId: loadedCompany.id,
+        country: "PT",
+        currency: "EUR",
+        subscription: {
+          id: "sub-1",
+          status: "trialing",
+          trialStartedAt: "2026-01-01T00:00:00.000Z",
+          trialEndsAt: "2026-01-31T00:00:00.000Z",
+          currentPeriodStart: null,
+          currentPeriodEnd: null,
+          graceEndsAt: null,
+          agreedAmount: null,
+          priceKind: null,
+          founder: false,
+        },
+        proposal: {
+          founderAmount: 49.99,
+          standardAmount: 79.99,
+          currency: "EUR",
+        },
+        payments: [],
+      },
+    });
   });
 
   it("shows a loading state while fetching", () => {
@@ -147,10 +202,10 @@ describe("CompanyPage", () => {
     );
     expect(screen.getByText("Ativa")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /desativar empresa/i }),
+      screen.getByRole("button", { name: /pedir desactivação/i }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /reativar empresa/i }),
+      screen.queryByRole("button", { name: /pedir reactivação/i }),
     ).not.toBeInTheDocument();
     const publicUrl = screen.getByLabelText("Link público de agendamento");
     expect(publicUrl).toHaveValue(
@@ -362,10 +417,10 @@ describe("CompanyPage", () => {
 
       expect(await screen.findByText("Inativa")).toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: /reativar empresa/i }),
+        screen.getByRole("button", { name: /pedir reactivação/i }),
       ).toBeInTheDocument();
       expect(
-        screen.queryByRole("button", { name: /desativar empresa/i }),
+        screen.queryByRole("button", { name: /pedir desactivação/i }),
       ).not.toBeInTheDocument();
       expect(screen.queryByLabelText("Nome")).not.toBeInTheDocument();
       expect(screen.getByText("Europe/Lisbon")).toBeInTheDocument();
@@ -382,108 +437,230 @@ describe("CompanyPage", () => {
 
       await screen.findByText("Inativa");
       expect(
-        screen.queryByRole("button", { name: /desativar empresa/i }),
+        screen.queryByRole("button", { name: /pedir desactivação/i }),
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByRole("button", { name: /reativar empresa/i }),
+        screen.queryByRole("button", { name: /pedir reactivação/i }),
       ).not.toBeInTheDocument();
     });
 
-    it("deactivates after confirmation and updates state", async () => {
-      const deactivated: Company = { ...loadedCompany, isActive: false };
-      vi.mocked(companyApi.deactivateCompany).mockResolvedValue({
+    it("pede desactivação sem alterar o estado visível da empresa", async () => {
+      vi.mocked(companyApi.createOperationRequest).mockResolvedValue({
         success: true,
         message: "ok",
-        data: deactivated,
+        data: {
+          id: "req-1",
+          companyId: loadedCompany.id,
+          type: "deactivate",
+          status: "pending",
+          requestedBy: "owner",
+          reason: null,
+          decidedBy: null,
+          decidedAt: null,
+          decisionReason: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
       });
+      vi.mocked(companyApi.listOperationRequests)
+        .mockResolvedValueOnce({ success: true, message: "ok", data: [] })
+        .mockResolvedValueOnce({
+          success: true,
+          message: "ok",
+          data: [
+            {
+              id: "req-1",
+              companyId: loadedCompany.id,
+              type: "deactivate",
+              status: "pending",
+              requestedBy: "owner",
+              reason: null,
+              decidedBy: null,
+              decidedAt: null,
+              decisionReason: null,
+              createdAt: "2026-01-01T00:00:00.000Z",
+              updatedAt: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+        });
 
-      const store = renderPage();
-      await screen.findByRole("button", { name: /desativar empresa/i });
-
-      fireEvent.click(screen.getByRole("button", { name: /desativar empresa/i }));
-      fireEvent.click(
-        screen.getByRole("button", { name: /^desativar$/i }),
-      );
-
-      expect(await screen.findByText("Empresa desativada com sucesso.")).toBeInTheDocument();
-      expect(companyApi.deactivateCompany).toHaveBeenCalledWith(loadedCompany.id);
-      await waitFor(() => {
-        expect(store.getState().company.company?.isActive).toBe(false);
-      });
-      expect(screen.getByText("Inativa")).toBeInTheDocument();
-    });
-
-    it("does not deactivate when the user cancels the confirmation", async () => {
       renderPage();
-      await screen.findByRole("button", { name: /desativar empresa/i });
+      await screen.findByRole("button", { name: /pedir desactivação/i });
+      fireEvent.click(screen.getByRole("button", { name: /pedir desactivação/i }));
+      fireEvent.click(screen.getByRole("button", { name: /enviar pedido/i }));
 
-      fireEvent.click(screen.getByRole("button", { name: /desativar empresa/i }));
-      fireEvent.click(screen.getByRole("button", { name: /cancelar/i }));
-
-      expect(companyApi.deactivateCompany).not.toHaveBeenCalled();
+      expect(
+        await screen.findByText(/pedido de desactivação registado/i),
+      ).toBeInTheDocument();
+      expect(companyApi.createOperationRequest).toHaveBeenCalledWith(
+        loadedCompany.id,
+        { type: "deactivate", reason: undefined },
+      );
+      expect(screen.getByText("Ativa")).toBeInTheDocument();
+      expect(
+        await screen.findByText(/pedido operacional pendente/i),
+      ).toBeInTheDocument();
     });
 
-    it("reactivates and updates state", async () => {
+    it("não envia o pedido quando a confirmação é cancelada", async () => {
+      renderPage();
+      await screen.findByRole("button", { name: /pedir desactivação/i });
+      fireEvent.click(screen.getByRole("button", { name: /pedir desactivação/i }));
+      fireEvent.click(screen.getByRole("button", { name: /cancelar/i }));
+      expect(companyApi.createOperationRequest).not.toHaveBeenCalled();
+    });
+
+    it("pede reactivação e mantém a empresa inactiva enquanto o pedido está pendente", async () => {
       vi.mocked(companyApi.getCompany).mockResolvedValue({
         success: true,
         message: "ok",
         data: [{ ...loadedCompany, isActive: false }],
       });
-      const reactivated: Company = { ...loadedCompany, isActive: true };
-      vi.mocked(companyApi.activateCompany).mockResolvedValue({
+      vi.mocked(companyApi.createOperationRequest).mockResolvedValue({
         success: true,
         message: "ok",
-        data: reactivated,
+        data: {
+          id: "req-2",
+          companyId: loadedCompany.id,
+          type: "reactivate",
+          status: "pending",
+          requestedBy: "owner",
+          reason: null,
+          decidedBy: null,
+          decidedAt: null,
+          decisionReason: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
       });
 
-      const store = renderPage("OWNER");
-      const reactivateButton = await screen.findByRole("button", {
-        name: /reativar empresa/i,
-      });
-      fireEvent.click(reactivateButton);
+      renderPage("OWNER");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /pedir reactivação/i }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /enviar pedido/i }));
 
-      expect(await screen.findByText("Empresa reativada com sucesso.")).toBeInTheDocument();
-      expect(companyApi.activateCompany).toHaveBeenCalledWith(loadedCompany.id);
-      await waitFor(() => {
-        expect(store.getState().company.company?.isActive).toBe(true);
-      });
-      expect(screen.getByText("Ativa")).toBeInTheDocument();
+      expect(
+        await screen.findByText(/pedido de reactivação registado/i),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Inativa")).toBeInTheDocument();
     });
 
-    it("shows feedback when deactivation fails", async () => {
-      vi.mocked(companyApi.deactivateCompany).mockRejectedValue(
+    it("não envia o pedido de reactivação quando a confirmação é cancelada", async () => {
+      vi.mocked(companyApi.getCompany).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [{ ...loadedCompany, isActive: false }],
+      });
+
+      renderPage("OWNER");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /pedir reactivação/i }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /cancelar/i }));
+      expect(companyApi.createOperationRequest).not.toHaveBeenCalled();
+    });
+
+    it("apresenta os estados do pedido em português", async () => {
+      vi.mocked(companyApi.listOperationRequests).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [
+          {
+            id: "req-approved",
+            companyId: loadedCompany.id,
+            type: "deactivate",
+            status: "approved",
+            requestedBy: "owner",
+            reason: null,
+            decidedBy: "admin",
+            decidedAt: "2026-01-02T00:00:00.000Z",
+            decisionReason: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-02T00:00:00.000Z",
+          },
+          {
+            id: "req-rejected",
+            companyId: loadedCompany.id,
+            type: "reactivate",
+            status: "rejected",
+            requestedBy: "owner",
+            reason: null,
+            decidedBy: "admin",
+            decidedAt: "2026-01-03T00:00:00.000Z",
+            decisionReason: null,
+            createdAt: "2026-01-02T00:00:00.000Z",
+            updatedAt: "2026-01-03T00:00:00.000Z",
+          },
+          {
+            id: "req-pending-label",
+            companyId: loadedCompany.id,
+            type: "deactivate",
+            status: "pending",
+            requestedBy: "owner",
+            reason: null,
+            decidedBy: null,
+            decidedAt: null,
+            decisionReason: null,
+            createdAt: "2026-01-04T00:00:00.000Z",
+            updatedAt: "2026-01-04T00:00:00.000Z",
+          },
+        ],
+      });
+
+      renderPage();
+
+      expect(await screen.findByText(/Desactivação — Aprovado/)).toBeInTheDocument();
+      expect(screen.getByText(/Reactivação — Rejeitado/)).toBeInTheDocument();
+      expect(screen.getByText(/Desactivação — Pendente/)).toBeInTheDocument();
+      expect(screen.queryByText(/— pending/)).not.toBeInTheDocument();
+    });
+
+    it("mostra feedback quando o pedido falha", async () => {
+      vi.mocked(companyApi.createOperationRequest).mockRejectedValue(
         httpError(403, { message: "Operação não permitida." }),
       );
 
       renderPage();
-      await screen.findByRole("button", { name: /desativar empresa/i });
-
-      fireEvent.click(screen.getByRole("button", { name: /desativar empresa/i }));
-      fireEvent.click(screen.getByRole("button", { name: /^desativar$/i }));
+      await screen.findByRole("button", { name: /pedir desactivação/i });
+      fireEvent.click(screen.getByRole("button", { name: /pedir desactivação/i }));
+      fireEvent.click(screen.getByRole("button", { name: /enviar pedido/i }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Operação não permitida.",
       );
     });
 
-    it("shows feedback when reactivation fails", async () => {
-      vi.mocked(companyApi.getCompany).mockResolvedValue({
+    it("mostra o pedido pendente sem apresentar a empresa como desactivada", async () => {
+      vi.mocked(companyApi.listOperationRequests).mockResolvedValue({
         success: true,
         message: "ok",
-        data: [{ ...loadedCompany, isActive: false }],
+        data: [
+          {
+            id: "req-pending",
+            companyId: loadedCompany.id,
+            type: "deactivate",
+            status: "pending",
+            requestedBy: "owner",
+            reason: null,
+            decidedBy: null,
+            decidedAt: null,
+            decisionReason: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        ],
       });
-      vi.mocked(companyApi.activateCompany).mockRejectedValue(
-        httpError(500, { message: "Erro interno do servidor." }),
-      );
 
       renderPage();
-      fireEvent.click(
-        await screen.findByRole("button", { name: /reativar empresa/i }),
-      );
 
+      expect(await screen.findByText("Ativa")).toBeInTheDocument();
       expect(
-        await screen.findByText("Erro interno do servidor."),
+        screen.getByText(/pedido operacional pendente/i),
       ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /pedir desactivação/i }),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -656,8 +833,34 @@ describe("CompanyPage", () => {
       ).not.toBeInTheDocument();
       expect(screen.queryByLabelText("Nome")).not.toBeInTheDocument();
       expect(
-        screen.getByRole("heading", { name: /Reativar a empresa/i }),
+        screen.getByRole("heading", { name: /Pedir reactivação/i }),
       ).toBeInTheDocument();
+    });
+
+    it("hides manual reactivation while the first commercial activation is pending", async () => {
+      vi.mocked(companyApi.getCompany).mockResolvedValue({
+        success: true,
+        message: "ok",
+        data: [
+          {
+            ...loadedCompany,
+            isActive: false,
+            operationalReactivationAllowed: false,
+            approvalStatus: "pending",
+          },
+        ],
+      });
+
+      renderPage("OWNER");
+
+      expect(
+        await screen.findByRole("heading", {
+          name: /aguardar a primeira activação/i,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /pedir reactivação/i }),
+      ).not.toBeInTheDocument();
     });
 
     it("ADMIN stays read-only without page-level inactive notice or reactivation", async () => {
@@ -674,7 +877,7 @@ describe("CompanyPage", () => {
         screen.queryByTestId("company-inactive-notice"),
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByRole("button", { name: /reativar empresa/i }),
+        screen.queryByRole("button", { name: /pedir reactivação/i }),
       ).not.toBeInTheDocument();
       expect(screen.queryByLabelText("Nome")).not.toBeInTheDocument();
     });
@@ -687,6 +890,90 @@ describe("CompanyPage", () => {
         screen.queryByTestId("company-inactive-notice"),
       ).not.toBeInTheDocument();
     });
+  });
+
+  it("mostra a proposta comercial e o pagamento submetido sem o tratar como confirmado", async () => {
+    vi.mocked(companyApi.getBilling).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: {
+        companyId: loadedCompany.id,
+        country: "PT",
+        currency: "EUR",
+        subscription: {
+          id: "sub-1",
+          status: "trialing",
+          trialStartedAt: "2026-01-01T00:00:00.000Z",
+          trialEndsAt: "2026-01-31T00:00:00.000Z",
+          currentPeriodStart: null,
+          currentPeriodEnd: null,
+          graceEndsAt: null,
+          agreedAmount: null,
+          priceKind: null,
+          founder: false,
+        },
+        proposal: {
+          founderAmount: 49.99,
+          standardAmount: 79.99,
+          currency: "EUR",
+        },
+        payments: [
+          {
+            id: "pay-1",
+            companyId: loadedCompany.id,
+            subscriptionId: "sub-1",
+            amount: 49.99,
+            currency: "EUR",
+            method: "mbway",
+            reference: "MBW-1",
+            status: "submitted",
+            submittedAt: "2026-01-10T00:00:00.000Z",
+            confirmedAt: null,
+            rejectedAt: null,
+            administratorId: null,
+            periodStart: null,
+            periodEnd: null,
+            note: null,
+          },
+        ],
+      },
+    });
+
+    renderPage("OWNER");
+
+    expect(await screen.findByText("Assinatura e pagamentos")).toBeInTheDocument();
+    expect(screen.getByText("Autorização da empresa")).toBeInTheDocument();
+    expect(screen.getByText(/Operação interna:/)).toBeInTheDocument();
+    expect(screen.getAllByText("Submetido").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Confirmado")).not.toBeInTheDocument();
+    expect(screen.getByText(/Proposta:/)).toBeInTheDocument();
+  });
+
+  it("mostra erro de consulta da autorização sem tratar a empresa como bloqueada", async () => {
+    vi.mocked(companyApi.getAccess).mockRejectedValue(
+      httpError(500, { message: "falha" }),
+    );
+
+    renderPage("OWNER");
+
+    expect(await screen.findByText("Autorização da empresa")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/Operação interna:/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /tentar novamente/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("mostra o pedido de cancelamento comercial sem o confundir com a desactivação", async () => {
+    renderPage();
+    expect(
+      await screen.findByRole("button", {
+        name: "Pedir cancelamento comercial",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/não é a desactivação operacional/i),
+    ).toBeInTheDocument();
   });
 
   describe("responsive markup", () => {

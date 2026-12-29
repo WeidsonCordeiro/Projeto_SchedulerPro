@@ -38,6 +38,7 @@ import { AppError } from "../../../errors/AppError";
 import { HttpMessages } from "../../../constants/http-messages";
 import { HttpStatus } from "../../../constants/http-status";
 import { AcceptClientInviteDto } from "../dto/AcceptClientInvite.dto";
+import { assertCompanyAccess } from "../../platform/services/assertCompanyAccess";
 import { ClientDocument } from "../../Clients/models/Client.model";
 
 /**
@@ -353,6 +354,13 @@ class ClientInviteService {
    */
   public async accept(token: string | undefined, dto: AcceptClientInviteDto) {
     const { invite, client, email } = await this.resolveInvite(token);
+
+    await assertCompanyAccess({
+      companyId: invite.companyId.toString(),
+      operation: "CLIENT_INVITE_ACCEPT",
+      deniedMessage: HttpMessages.COMPANY_ACCESS_DENIED,
+      deniedStatus: HttpStatus.FORBIDDEN,
+    });
 
     const claimed = await this.inviteRepository.claim(invite._id);
 

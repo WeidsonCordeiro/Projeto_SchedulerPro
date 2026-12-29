@@ -35,6 +35,14 @@ class CookieProvider {
     return req.cookies?.refreshToken ?? null;
   }
 
+  public getPlatformAccessToken(req: Request): string | null {
+    return req.cookies?.[CookieConfig.PLATFORM_ACCESS_TOKEN_NAME] ?? null;
+  }
+
+  public getPlatformRefreshToken(req: Request): string | null {
+    return req.cookies?.[CookieConfig.PLATFORM_REFRESH_TOKEN_NAME] ?? null;
+  }
+
   /**
    * ------------------------------------------------------
    * Access Token
@@ -71,10 +79,29 @@ class CookieProvider {
    * Utilizado no logout.
    * ==========================================================
    */
+  public setPlatformAccessToken(res: Response, token: string): void {
+    res.cookie(CookieConfig.PLATFORM_ACCESS_TOKEN_NAME, token, {
+      ...this.options,
+      maxAge: CookieConfig.PLATFORM_ACCESS_TOKEN_MAX_AGE,
+    });
+  }
+
+  public setPlatformRefreshToken(res: Response, token: string): void {
+    res.cookie(CookieConfig.PLATFORM_REFRESH_TOKEN_NAME, token, {
+      ...this.options,
+      maxAge: CookieConfig.PLATFORM_REFRESH_TOKEN_MAX_AGE,
+    });
+  }
+
   public clearAuth(res: Response): void {
     res.clearCookie(CookieConfig.ACCESS_TOKEN_NAME);
 
     res.clearCookie(CookieConfig.REFRESH_TOKEN_NAME);
+  }
+
+  public clearPlatformAuth(res: Response): void {
+    res.clearCookie(CookieConfig.PLATFORM_ACCESS_TOKEN_NAME);
+    res.clearCookie(CookieConfig.PLATFORM_REFRESH_TOKEN_NAME);
   }
 }
 

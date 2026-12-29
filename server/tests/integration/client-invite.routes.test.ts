@@ -107,6 +107,11 @@ vi.mock(
   () => ({ default: notificationDispatcher }),
 );
 
+vi.mock("../../src/modules/platform/services/assertCompanyAccess", async () => {
+  const { createAssertCompanyAccessMock } = await import("../helpers/assert-company-access-mock");
+  return { assertCompanyAccess: createAssertCompanyAccessMock(companyRepository) };
+});
+
 import app from "../../src/app";
 import { Role } from "../../src/constants/roles";
 import { HttpMessages } from "../../src/constants/http-messages";

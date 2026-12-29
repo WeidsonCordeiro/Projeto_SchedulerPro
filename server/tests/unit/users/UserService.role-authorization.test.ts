@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { userRepository, companyRepository, passwordProvider, resendProvider, jwtProvider, userMapper } = vi.hoisted(() => ({
+const { userRepository, companyRepository, passwordProvider, resendProvider, jwtProvider, passwordResetRepository, userMapper } = vi.hoisted(() => ({
   userRepository: {
     existsByEmail: vi.fn(),
     create: vi.fn(),
@@ -13,7 +13,8 @@ const { userRepository, companyRepository, passwordProvider, resendProvider, jwt
   companyRepository: { findById: vi.fn() },
   passwordProvider: { hash: vi.fn() },
   resendProvider: { send: vi.fn() },
-  jwtProvider: { generateEmailVerificationToken: vi.fn() },
+  jwtProvider: { generateEmailVerificationToken: vi.fn(), generateResetPasswordToken: vi.fn() },
+  passwordResetRepository: { create: vi.fn() },
   userMapper: { toResponse: vi.fn((value: unknown) => value) },
 }));
 
@@ -22,6 +23,7 @@ vi.mock("../../../src/modules/companies/repositories/CompanyRepository", () => (
 vi.mock("../../../src/providers/security/PasswordProvider", () => ({ default: passwordProvider }));
 vi.mock("../../../src/providers/mail/ResendProvider", () => ({ default: resendProvider }));
 vi.mock("../../../src/providers/security/JwtProvider", () => ({ default: jwtProvider }));
+vi.mock("../../../src/modules/auth/repositories/PasswordResetRepository", () => ({ default: passwordResetRepository }));
 vi.mock("../../../src/modules/users/mappers/UserMapper", () => ({ default: userMapper }));
 vi.mock("../../../src/providers/mail/templates/welcome.template", () => ({ welcomeTemplate: vi.fn(() => "") }));
 vi.mock("../../../src/providers/logger", () => ({ default: { auth: vi.fn(), error: vi.fn() } }));
@@ -42,6 +44,8 @@ beforeEach(() => {
   companyRepository.findById.mockResolvedValue(company);
   passwordProvider.hash.mockResolvedValue("hash");
   jwtProvider.generateEmailVerificationToken.mockReturnValue("token");
+  jwtProvider.generateResetPasswordToken.mockReturnValue("reset-token");
+  passwordResetRepository.create.mockResolvedValue({});
   resendProvider.send.mockResolvedValue(undefined);
   userRepository.create.mockResolvedValue({ ...target, id: targetId });
   userRepository.findById.mockResolvedValue(target);
@@ -50,12 +54,12 @@ beforeEach(() => {
 
 describe("UserService - autorização por hierarquia", () => {
   it("bloqueia ADMIN criando OWNER com 403", async () => {
-    await expect(UserService.create({ name: "A", email: "a@a.com", password: "password", confirmPassword: "password", role: Role.OWNER }, companyId, Role.ADMIN)).rejects.toMatchObject({ statusCode: HttpStatus.FORBIDDEN });
+    await expect(UserService.create({ name: "A", email: "a@a.com",  role: Role.OWNER }, companyId, Role.ADMIN)).rejects.toMatchObject({ statusCode: HttpStatus.FORBIDDEN });
     expect(userRepository.create).not.toHaveBeenCalled();
   });
 
   it("permite ADMIN criar MANAGER", async () => {
-    await expect(UserService.create({ name: "A", email: "a@a.com", password: "password", confirmPassword: "password", role: Role.MANAGER }, companyId, Role.ADMIN)).resolves.toBeTruthy();
+    await expect(UserService.create({ name: "A", email: "a@a.com",  role: Role.MANAGER }, companyId, Role.ADMIN)).resolves.toBeTruthy();
     expect(userRepository.create).toHaveBeenCalled();
   });
 
@@ -77,7 +81,7 @@ describe("UserService - autorização por hierarquia", () => {
   });
 
   it("bloqueia ADMIN criando CLIENT com 403 (conta órfã)", async () => {
-    await expect(UserService.create({ name: "C", email: "c@c.com", password: "password", confirmPassword: "password", role: Role.CLIENT }, companyId, Role.ADMIN)).rejects.toMatchObject({ statusCode: HttpStatus.FORBIDDEN });
+    await expect(UserService.create({ name: "C", email: "c@c.com",  role: Role.CLIENT }, companyId, Role.ADMIN)).rejects.toMatchObject({ statusCode: HttpStatus.FORBIDDEN });
     expect(userRepository.create).not.toHaveBeenCalled();
   });
 

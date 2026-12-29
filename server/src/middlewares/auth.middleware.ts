@@ -56,6 +56,10 @@ class AuthMiddleware {
       throw new AppError(HttpMessages.INVALID_TOKEN, HttpStatus.UNAUTHORIZED);
     }
 
+    if (!payload.companyId) {
+      throw new AppError(HttpMessages.INVALID_TOKEN, HttpStatus.UNAUTHORIZED);
+    }
+
     if (!payload.sessionId) {
       throw new AppError(
         HttpMessages.INVALID_SESSION,
@@ -101,7 +105,7 @@ class AuthMiddleware {
     }
 
     const company = await CompanyRepository.findById(user.companyId);
-    assertUserMayAuthenticateAgainstCompany(user, company);
+    await assertUserMayAuthenticateAgainstCompany(user, company);
 
     await this.sessionService.touch(payload.sessionId);
 

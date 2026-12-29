@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { userRepository, companyRepository, passwordProvider, resendProvider, jwtProvider, userMapper } = vi.hoisted(() => ({
+const { userRepository, companyRepository, passwordProvider, resendProvider, jwtProvider, passwordResetRepository, userMapper } = vi.hoisted(() => ({
   userRepository: { existsByEmail: vi.fn(), create: vi.fn(), findById: vi.fn(), findByCompanyId: vi.fn(), update: vi.fn() },
   companyRepository: { findById: vi.fn() },
   passwordProvider: { hash: vi.fn() },
   resendProvider: { send: vi.fn() },
-  jwtProvider: { generateEmailVerificationToken: vi.fn() },
+  jwtProvider: { generateEmailVerificationToken: vi.fn(), generateResetPasswordToken: vi.fn() },
+  passwordResetRepository: { create: vi.fn() },
   userMapper: { toResponse: vi.fn((value: unknown) => value) },
 }));
 
@@ -14,6 +15,7 @@ vi.mock("../../../src/modules/companies/repositories/CompanyRepository", () => (
 vi.mock("../../../src/providers/security/PasswordProvider", () => ({ default: passwordProvider }));
 vi.mock("../../../src/providers/mail/ResendProvider", () => ({ default: resendProvider }));
 vi.mock("../../../src/providers/security/JwtProvider", () => ({ default: jwtProvider }));
+vi.mock("../../../src/modules/auth/repositories/PasswordResetRepository", () => ({ default: passwordResetRepository }));
 vi.mock("../../../src/modules/users/mappers/UserMapper", () => ({ default: userMapper }));
 vi.mock("../../../src/providers/mail/templates/welcome.template", () => ({ welcomeTemplate: vi.fn(() => "html") }));
 vi.mock("../../../src/providers/logger", () => ({ default: { auth: vi.fn(), error: vi.fn() } }));
@@ -38,21 +40,25 @@ beforeEach(() => {
   companyRepository.findById.mockResolvedValue(company);
   passwordProvider.hash.mockResolvedValue("hashed-password");
   jwtProvider.generateEmailVerificationToken.mockReturnValue("verification-token");
+  jwtProvider.generateResetPasswordToken.mockReturnValue("reset-token");
+  passwordResetRepository.create.mockResolvedValue({});
   resendProvider.send.mockResolvedValue(undefined);
 });
 
 describe("UserService.create/update", () => {
-  const dto = { name: "User", email: "user@example.com", password: "password123", confirmPassword: "password123", role: Role.EMPLOYEE };
+  const dto = { name: "User", email: "user@example.com", role: Role.EMPLOYEE };
 
-  it("cria com hash, companyId e mustChangePassword para EMPLOYEE", async () => {
+  it("cria com hash inutilizável, companyId e sem palavra-passe em claro", async () => {
     await UserService.create(dto, companyId, Role.ADMIN);
-    expect(passwordProvider.hash).toHaveBeenCalledWith(dto.password);
+    expect(passwordProvider.hash).toHaveBeenCalled();
+    expect(passwordProvider.hash.mock.calls[0][0]).not.toBe("password123");
     expect(userRepository.create).toHaveBeenCalledWith(expect.objectContaining({
       companyId: expect.objectContaining({ toString: expect.any(Function) }),
       passwordHash: "hashed-password",
       role: Role.EMPLOYEE,
-      mustChangePassword: true,
+      mustChangePassword: false,
     }));
+    expect(passwordResetRepository.create).toHaveBeenCalled();
   });
 
   it("não permite CLIENT criar usuário nem atribuir role acima da hierarquia", async () => {

@@ -43,25 +43,15 @@ function renderForm(props: Partial<Parameters<typeof EmployeeForm>[0]> = {}) {
 function fillCreateForm({
   name = "Ana Silva",
   email = "ana@example.com",
-  password = "secret123",
-  confirmPassword = "secret123",
 }: {
   name?: string;
   email?: string;
-  password?: string;
-  confirmPassword?: string;
 } = {}) {
   fireEvent.change(screen.getByLabelText("Nome"), {
     target: { value: name },
   });
   fireEvent.change(screen.getByLabelText("E-mail"), {
     target: { value: email },
-  });
-  fireEvent.change(screen.getByLabelText("Palavra-passe"), {
-    target: { value: password },
-  });
-  fireEvent.change(screen.getByLabelText("Confirmação da palavra-passe"), {
-    target: { value: confirmPassword },
   });
 }
 
@@ -84,7 +74,7 @@ describe("EmployeeForm", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("renders the create form with password fields when no employee is provided", () => {
+  it("renders the create form without password fields when no employee is provided", () => {
     renderForm();
     expect(
       screen.getByRole("heading", { name: "Novo funcionário" }),
@@ -92,8 +82,10 @@ describe("EmployeeForm", () => {
     expect(screen.getByLabelText("Nome")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail")).toBeInTheDocument();
     expect(screen.getByLabelText("Perfil")).toBeInTheDocument();
-    expect(screen.getByLabelText("Palavra-passe")).toBeInTheDocument();
-    expect(screen.getByLabelText("Confirmação da palavra-passe")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Palavra-passe")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Confirmação da palavra-passe"),
+    ).not.toBeInTheDocument();
   });
 
   it("defaults the role to EMPLOYEE for a company member", () => {
@@ -101,10 +93,12 @@ describe("EmployeeForm", () => {
     expect(screen.getByLabelText("Perfil")).toHaveValue("EMPLOYEE");
   });
 
-  it("shows the first access note when the selected role is EMPLOYEE", () => {
+  it("shows the set-password email note when creating a user", () => {
     renderForm();
     expect(
-      screen.getByText("Funcionários devem alterar a palavra-passe no primeiro acesso."),
+      screen.getByText(
+        "O novo utilizador receberá um e-mail para confirmar a conta e definir a palavra-passe.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -124,15 +118,11 @@ describe("EmployeeForm", () => {
 
   it("validates required fields without calling the API", () => {
     renderForm();
-    fillCreateForm({ name: "", email: "", password: "", confirmPassword: "" });
+    fillCreateForm({ name: "", email: "" });
     fireEvent.click(screen.getByRole("button", { name: /criar funcionário/i }));
 
     expect(screen.getByText("O nome é obrigatório.")).toBeInTheDocument();
     expect(screen.getByText("O e-mail é obrigatório.")).toBeInTheDocument();
-    expect(screen.getByText("A palavra-passe é obrigatória.")).toBeInTheDocument();
-    expect(
-      screen.getByText("A confirmação da palavra-passe é obrigatória."),
-    ).toBeInTheDocument();
     expect(employeesApi.createEmployee).not.toHaveBeenCalled();
   });
 
@@ -156,26 +146,6 @@ describe("EmployeeForm", () => {
     expect(employeesApi.createEmployee).not.toHaveBeenCalled();
   });
 
-  it("rejects a short password", () => {
-    renderForm();
-    fillCreateForm({ password: "1234567", confirmPassword: "1234567" });
-    fireEvent.click(screen.getByRole("button", { name: /criar funcionário/i }));
-
-    expect(
-      screen.getByText("A palavra-passe deve ter pelo menos 8 caracteres."),
-    ).toBeInTheDocument();
-    expect(employeesApi.createEmployee).not.toHaveBeenCalled();
-  });
-
-  it("rejects mismatched passwords", () => {
-    renderForm();
-    fillCreateForm({ password: "secret123", confirmPassword: "different456" });
-    fireEvent.click(screen.getByRole("button", { name: /criar funcionário/i }));
-
-    expect(screen.getByText("As palavras-passe não coincidem.")).toBeInTheDocument();
-    expect(employeesApi.createEmployee).not.toHaveBeenCalled();
-  });
-
   it("calls createEmployee with a trimmed and normalized payload on success", async () => {
     vi.mocked(employeesApi.createEmployee).mockResolvedValue({
       success: true,
@@ -194,8 +164,6 @@ describe("EmployeeForm", () => {
     expect(employeesApi.createEmployee).toHaveBeenCalledWith({
       name: "Ana Silva",
       email: "ana@example.com",
-      password: "secret123",
-      confirmPassword: "secret123",
       role: "EMPLOYEE",
     });
     expect(onSaved).toHaveBeenCalledWith(existingEmployee);
@@ -371,9 +339,6 @@ describe("EmployeeForm", () => {
     const submittingButton = screen.getByRole("button", { name: /criando/i });
     expect(submittingButton).toBeDisabled();
     expect(screen.getByRole("button", { name: /cancelar/i })).toBeDisabled();
-    expect(screen.getByLabelText("Confirmação da palavra-passe")).toHaveValue(
-      "secret123",
-    );
 
     fireEvent.click(submittingButton);
     expect(employeesApi.createEmployee).toHaveBeenCalledTimes(1);

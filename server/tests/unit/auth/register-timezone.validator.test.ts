@@ -9,7 +9,7 @@ async function validate(timezone?: unknown) {
     email: "owner@example.com",
     password: "password123",
     confirmPassword: "password123",
-    company: timezone === undefined ? { name: "Empresa Teste" } : { name: "Empresa Teste", timezone },
+    company: timezone === undefined ? { name: "Empresa Teste", country: "PT" } : { name: "Empresa Teste", timezone, country: "PT" },
   } } as Request;
   await Promise.all(registerValidator.map((validator) => validator.run(req)));
   return validationResult(req).array();
@@ -29,8 +29,8 @@ describe("registerValidator - timezone da empresa", () => {
     expect(validationResult(req).array()).not.toHaveLength(0);
   });
 
-  it("aceita registro sem timezone para aplicar o default no serviço/schema", async () => {
-    expect(await validate()).toHaveLength(0);
+  it("rejeita registro sem timezone", async () => {
+    expect(await validate()).not.toHaveLength(0);
   });
 
   it.each(["Europe/Lisbon", "Europe/London", "America/Sao_Paulo", "America/New_York", "UTC", "Asia/Tokyo"])(
