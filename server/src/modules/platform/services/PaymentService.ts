@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { Types } from "mongoose";
+import { ClientSession, Types } from "mongoose";
 import Payment, { PaymentDocument } from "../models/Payment.model";
 import Subscription from "../models/Subscription.model";
 import Company from "../../companies/models/Company.model";
@@ -20,6 +20,7 @@ import FounderPricingService from "./FounderPricingService";
 import BillingPeriodService from "./BillingPeriodService";
 import PlatformAuditService from "./PlatformAuditService";
 import CommercialNotificationService from "./CommercialNotificationService";
+import CompanyRepository from "../../companies/repositories/CompanyRepository";
 import Logger from "../../../providers/logger";
 import {
   currencyForCountry,
@@ -33,9 +34,13 @@ class PaymentService {
   }) {
     this.assertSameTenant(input.companyId, input.tenantCompanyId);
     const company = await this.requireCommercialCompany(input.companyId);
-    const subscription = await SubscriptionService.evaluateCurrentByCompanyId(
+    const current = await SubscriptionService.evaluateCurrentByCompanyId(
       input.companyId,
     );
+    const cancelled = current
+      ? null
+      : await SubscriptionService.findLatestCancelled(input.companyId);
+    const subscription = current ?? cancelled;
 
     if (!subscription) {
       throw new AppError(
@@ -51,27 +56,30 @@ class PaymentService {
     const confirmed = payments.some(
       (payment) => payment.status === PaymentStatus.CONFIRMED,
     );
+    const founderIneligible = await SubscriptionService.isFounderIneligible(
+      input.companyId,
+      subscription._id.toString(),
+    );
 
     return {
       companyId: company._id.toString(),
       country: company.country,
       currency: currencyForCountry(company.country),
-      subscription: {
-        id: subscription._id.toString(),
-        status: subscription.status,
-        trialStartedAt: subscription.trialStartedAt ?? null,
-        trialEndsAt: subscription.trialEndsAt ?? null,
-        currentPeriodStart: subscription.currentPeriodStart ?? null,
-        currentPeriodEnd: subscription.currentPeriodEnd ?? null,
-        graceEndsAt: subscription.graceEndsAt ?? null,
-        agreedAmount: subscription.agreedAmount ?? null,
-        priceKind: subscription.priceKind ?? null,
-        founder: subscription.founder,
-      },
+      subscription: this.toSubscriptionResponse(subscription),
+      currentSubscription: current
+        ? this.toSubscriptionResponse(current)
+        : null,
+      cancelledSubscription: cancelled
+        ? this.toSubscriptionResponse(cancelled)
+        : subscription.status === SubscriptionStatus.CANCELLED
+          ? this.toSubscriptionResponse(subscription)
+          : null,
       proposal:
-        !confirmed && price
+        current && !confirmed && price
           ? {
-              founderAmount: price.founderAmount,
+              founderAmount: founderIneligible
+                ? price.standardAmount
+                : price.founderAmount,
               standardAmount: price.standardAmount,
               currency: price.currency,
             }
@@ -211,12 +219,22 @@ class PaymentService {
         );
       }
 
+      const locked = await CompanyRepository.touchAccessSerialization(
+        company._id,
+        session,
+      );
+      if (!locked) {
+        throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
+      }
+
       const subscription = await Subscription.findById(
         payment.subscriptionId,
       ).session(session);
       if (
         !subscription ||
-        subscription.status === SubscriptionStatus.CANCELLED
+        subscription.status === SubscriptionStatus.CANCELLED ||
+        (subscription.cancelEffectiveAt &&
+          subscription.cancelEffectiveAt.getTime() <= confirmedAt.getTime())
       ) {
         throw new AppError(
           HttpMessages.PAYMENT_CONFIRMATION_REFUSED,
@@ -232,7 +250,12 @@ class PaymentService {
       const current = await Subscription.findById(subscription._id).session(
         session,
       );
-      if (!current) {
+      if (
+        !current ||
+        current.status === SubscriptionStatus.CANCELLED ||
+        (current.cancelEffectiveAt &&
+          current.cancelEffectiveAt.getTime() <= confirmedAt.getTime())
+      ) {
         throw new AppError(
           HttpMessages.PAYMENT_CONFIRMATION_REFUSED,
           HttpStatus.CONFLICT,
@@ -276,6 +299,16 @@ class PaymentService {
         );
       }
 
+      if (
+        current.cancelEffectiveAt &&
+        period.periodEnd.getTime() > current.cancelEffectiveAt.getTime()
+      ) {
+        throw new AppError(
+          HttpMessages.PAYMENT_CANCEL_LIMIT,
+          HttpStatus.CONFLICT,
+        );
+      }
+
       let amount = current.agreedAmount ?? payment.amount;
       let priceKind = current.priceKind ?? PriceKind.STANDARD;
       let founder = current.founder;
@@ -293,10 +326,12 @@ class PaymentService {
           );
         }
 
-        const previousPaid = await SubscriptionService.hadPreviousPaidContract(
+        const founderIneligible = await SubscriptionService.isFounderIneligible(
           company._id.toString(),
+          current._id.toString(),
+          session,
         );
-        if (!previousPaid) {
+        if (!founderIneligible) {
           assignedFounder = await FounderPricingService.tryAssign({
             companyId: company._id.toString(),
             subscriptionId: current._id.toString(),
@@ -465,96 +500,198 @@ class PaymentService {
       );
     }
 
-    const subscription = await SubscriptionService.evaluateCurrentByCompanyId(
-      input.companyId,
-    );
-    if (!subscription || subscription.status === SubscriptionStatus.CANCELLED) {
-      throw new AppError(
-        HttpMessages.COMMERCIAL_DATA_MISSING,
-        HttpStatus.CONFLICT,
-      );
-    }
+    try {
+      const submitted = await withCompanyLifecycleTransaction(async (session) => {
+        const locked = await CompanyRepository.touchAccessSerialization(
+          company._id,
+          session,
+        );
+        if (!locked) {
+          throw new AppError(HttpMessages.COMPANY_NOT_FOUND, HttpStatus.NOT_FOUND);
+        }
 
-    const fingerprint = this.fingerprint({
-      companyId: input.companyId,
-      method: input.method,
-      reference: input.reference ?? "",
-      subscriptionId: subscription._id.toString(),
-    });
+        const lockedCompany = await Company.findOne({
+          _id: company._id,
+          deletedAt: null,
+        }).session(session);
+        if (!lockedCompany?.country || !lockedCompany.approvalStatus) {
+          throw new AppError(
+            HttpMessages.COMMERCIAL_DATA_MISSING,
+            HttpStatus.CONFLICT,
+          );
+        }
 
-    const existing = await Payment.findOne({ idempotencyKey });
-    if (existing) {
-      if (existing.requestFingerprint !== fingerprint) {
-        throw new AppError(
-          HttpMessages.PAYMENT_IDEMPOTENCY_CONFLICT,
-          HttpStatus.CONFLICT,
+        const lockedCurrency = currencyForCountry(lockedCompany.country);
+        if (!lockedCurrency) {
+          throw new AppError(
+            HttpMessages.COMMERCIAL_DATA_MISSING,
+            HttpStatus.CONFLICT,
+          );
+        }
+        if (input.currency && input.currency !== lockedCurrency) {
+          throw new AppError(
+            HttpMessages.CURRENCY_MISMATCH,
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+        if (!isPaymentMethodAllowed(lockedCompany.country, input.method)) {
+          throw new AppError(
+            HttpMessages.PAYMENT_METHOD_INVALID,
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        let subscription = await SubscriptionService.findCurrentByCompanyId(
+          input.companyId,
+          session,
+        );
+        if (subscription) {
+          subscription = await SubscriptionService.evaluateAndPersistStatus(
+            subscription,
+            new Date(),
+            session,
+          );
+        }
+        if (
+          !subscription ||
+          subscription.status === SubscriptionStatus.CANCELLED
+        ) {
+          throw new AppError(
+            HttpMessages.COMMERCIAL_DATA_MISSING,
+            HttpStatus.CONFLICT,
+          );
+        }
+        if (subscription.cancelEffectiveAt) {
+          throw new AppError(
+            HttpMessages.PAYMENT_CANCEL_LIMIT,
+            HttpStatus.CONFLICT,
+          );
+        }
+
+        const fingerprint = this.fingerprint({
+          companyId: input.companyId,
+          method: input.method,
+          reference: input.reference ?? "",
+          subscriptionId: subscription._id.toString(),
+        });
+
+        const existing = await Payment.findOne({ idempotencyKey }).session(
+          session,
+        );
+        if (existing) {
+          if (existing.requestFingerprint !== fingerprint) {
+            throw new AppError(
+              HttpMessages.PAYMENT_IDEMPOTENCY_CONFLICT,
+              HttpStatus.CONFLICT,
+            );
+          }
+          return { payment: existing, created: false };
+        }
+
+        const pending = await Payment.findOne({
+          subscriptionId: subscription._id,
+          status: PaymentStatus.SUBMITTED,
+        }).session(session);
+        if (pending) {
+          throw new AppError(
+            HttpMessages.PAYMENT_PENDING_EXISTS,
+            HttpStatus.CONFLICT,
+          );
+        }
+
+        const amount = await this.resolveQuotedAmount(
+          lockedCompany.country as CommercialCountry,
+          subscription,
+          session,
+        );
+
+        const [created] = await Payment.create(
+          [
+            {
+              companyId: lockedCompany._id,
+              subscriptionId: subscription._id,
+              amount,
+              currency: lockedCurrency,
+              method: input.method,
+              reference: input.reference?.trim() || null,
+              status: PaymentStatus.SUBMITTED,
+              submittedAt: new Date(),
+              submittedBy: new Types.ObjectId(input.submittedBy),
+              idempotencyKey,
+              requestFingerprint: fingerprint,
+            },
+          ],
+          { session },
+        );
+
+        return { payment: created, created: true };
+      });
+
+      if (submitted.created) {
+        await this.safeAudit({
+          actorId: input.submittedBy,
+          actorKind: input.actorKind,
+          companyId: input.companyId,
+          operation: "PAYMENT_SUBMITTED",
+          after: {
+            paymentId: submitted.payment._id.toString(),
+            amount: submitted.payment.amount,
+            currency: submitted.payment.currency,
+            method: submitted.payment.method,
+          },
+        });
+
+        await this.safeNotify(() =>
+          CommercialNotificationService.notifyPaymentSubmitted({
+            companyId: input.companyId,
+            paymentId: submitted.payment._id.toString(),
+          }),
         );
       }
-      return this.toResponse(existing);
-    }
 
-    const pending = await Payment.findOne({
-      subscriptionId: subscription._id,
-      status: PaymentStatus.SUBMITTED,
-    });
-    if (pending) {
-      throw new AppError(
-        HttpMessages.PAYMENT_PENDING_EXISTS,
-        HttpStatus.CONFLICT,
-      );
-    }
-
-    const amount = await this.resolveQuotedAmount(
-      company.country as CommercialCountry,
-      subscription,
-    );
-
-    try {
-      const created = await Payment.create({
-        companyId: company._id,
-        subscriptionId: subscription._id,
-        amount,
-        currency,
-        method: input.method,
-        reference: input.reference?.trim() || null,
-        status: PaymentStatus.SUBMITTED,
-        submittedAt: new Date(),
-        submittedBy: new Types.ObjectId(input.submittedBy),
-        idempotencyKey,
-        requestFingerprint: fingerprint,
-      });
-
-      await this.safeAudit({
-        actorId: input.submittedBy,
-        actorKind: input.actorKind,
-        companyId: input.companyId,
-        operation: "PAYMENT_SUBMITTED",
-        after: {
-          paymentId: created._id.toString(),
-          amount: created.amount,
-          currency: created.currency,
-          method: created.method,
-        },
-      });
-
-      await this.safeNotify(() =>
-        CommercialNotificationService.notifyPaymentSubmitted({
-          companyId: input.companyId,
-          paymentId: created._id.toString(),
-        }),
-      );
-
-      return this.toResponse(created);
+      return this.toResponse(submitted.payment);
     } catch (error) {
       if (this.isDuplicateKey(error)) {
-        const raced = await Payment.findOne({ idempotencyKey });
-        if (raced && raced.requestFingerprint === fingerprint) {
-          return this.toResponse(raced);
-        }
-        throw new AppError(
-          HttpMessages.PAYMENT_PENDING_EXISTS,
-          HttpStatus.CONFLICT,
+        const current = await SubscriptionService.findCurrentByCompanyId(
+          input.companyId,
         );
+        if (
+          !current ||
+          current.status === SubscriptionStatus.CANCELLED ||
+          current.cancelEffectiveAt
+        ) {
+          throw new AppError(
+            current?.cancelEffectiveAt
+              ? HttpMessages.PAYMENT_CANCEL_LIMIT
+              : HttpMessages.COMMERCIAL_DATA_MISSING,
+            HttpStatus.CONFLICT,
+          );
+        }
+
+        const fingerprint = this.fingerprint({
+          companyId: input.companyId,
+          method: input.method,
+          reference: input.reference ?? "",
+          subscriptionId: current._id.toString(),
+        });
+        const raced = await Payment.findOne({ idempotencyKey });
+        if (!raced) {
+          throw new AppError(
+            HttpMessages.PAYMENT_PENDING_EXISTS,
+            HttpStatus.CONFLICT,
+          );
+        }
+        if (
+          raced.companyId.toString() !== input.companyId ||
+          raced.subscriptionId.toString() !== current._id.toString() ||
+          raced.requestFingerprint !== fingerprint
+        ) {
+          throw new AppError(
+            HttpMessages.PAYMENT_IDEMPOTENCY_CONFLICT,
+            HttpStatus.CONFLICT,
+          );
+        }
+        return this.toResponse(raced);
       }
       throw error;
     }
@@ -563,14 +700,17 @@ class PaymentService {
   private async resolveQuotedAmount(
     country: CommercialCountry,
     subscription: {
+      _id?: Types.ObjectId;
+      companyId?: Types.ObjectId;
       agreedAmount?: number | null;
     },
+    session?: ClientSession,
   ): Promise<number> {
     if (subscription.agreedAmount != null) {
       return subscription.agreedAmount;
     }
 
-    const price = await PriceBookService.findActiveByCountry(country);
+    const price = await PriceBookService.findActiveByCountry(country, session);
     if (!price) {
       throw new AppError(
         HttpMessages.PRICE_BOOK_UNAVAILABLE,
@@ -578,7 +718,16 @@ class PaymentService {
       );
     }
 
-    const counter = await FounderPricingService.getOrCreate();
+    const ineligible = await SubscriptionService.isFounderIneligible(
+      subscription.companyId?.toString?.() ?? "",
+      subscription._id?.toString?.() ?? "",
+      session,
+    );
+    if (ineligible) {
+      return price.standardAmount;
+    }
+
+    const counter = await FounderPricingService.getOrCreate(session);
     return counter.usedSlots < counter.maxSlots
       ? price.founderAmount
       : price.standardAmount;
@@ -628,6 +777,36 @@ class PaymentService {
         ].join("|"),
       )
       .digest("hex");
+  }
+
+  private toSubscriptionResponse(subscription: {
+    _id: Types.ObjectId;
+    status: string;
+    trialStartedAt?: Date | null;
+    trialEndsAt?: Date | null;
+    currentPeriodStart?: Date | null;
+    currentPeriodEnd?: Date | null;
+    graceEndsAt?: Date | null;
+    agreedAmount?: number | null;
+    priceKind?: string | null;
+    founder: boolean;
+    cancellationRequestedAt?: Date | null;
+    cancelEffectiveAt?: Date | null;
+  }) {
+    return {
+      id: subscription._id.toString(),
+      status: subscription.status,
+      trialStartedAt: subscription.trialStartedAt ?? null,
+      trialEndsAt: subscription.trialEndsAt ?? null,
+      currentPeriodStart: subscription.currentPeriodStart ?? null,
+      currentPeriodEnd: subscription.currentPeriodEnd ?? null,
+      graceEndsAt: subscription.graceEndsAt ?? null,
+      agreedAmount: subscription.agreedAmount ?? null,
+      priceKind: subscription.priceKind ?? null,
+      founder: subscription.founder,
+      cancellationRequestedAt: subscription.cancellationRequestedAt ?? null,
+      cancelEffectiveAt: subscription.cancelEffectiveAt ?? null,
+    };
   }
 
   private toResponse(payment: PaymentDocument) {

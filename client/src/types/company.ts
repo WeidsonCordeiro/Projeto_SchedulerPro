@@ -85,13 +85,25 @@ export interface CompanyBilling {
     agreedAmount: number | null;
     priceKind: string | null;
     founder: boolean;
+    cancellationRequestedAt?: string | null;
+    cancelEffectiveAt?: string | null;
   };
+  currentSubscription?: CompanyBilling["subscription"] | null;
+  cancelledSubscription?: CompanyBilling["subscription"] | null;
   proposal: {
     founderAmount: number;
     standardAmount: number;
     currency: string;
   } | null;
   payments: CompanyPayment[];
+}
+
+export interface ReentryRequest {
+  id: string;
+  companyId: string;
+  status: "pending" | "approved" | "rejected";
+  decisionReason: string | null;
+  createdAt: string;
 }
 
 export interface OperationRequest {

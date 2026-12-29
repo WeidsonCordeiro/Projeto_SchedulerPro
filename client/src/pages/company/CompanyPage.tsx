@@ -14,6 +14,7 @@ import type {
   CompanyBilling,
   CompanyPayment,
   OperationRequest,
+  ReentryRequest,
 } from "../../types/company";
 import AutoDismissAlert from "../../components/common/AutoDismissAlert";
 import PageHeader from "../../components/common/PageHeader";
@@ -189,6 +190,14 @@ export default function CompanyPage() {
   const [paymentMethod, setPaymentMethod] = useState("");
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
+  const [reentryRequests, setReentryRequests] = useState<ReentryRequest[]>([]);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelModalError, setCancelModalError] = useState<string | null>(null);
+  const [reentryModalOpen, setReentryModalOpen] = useState(false);
+  const [reentryModalError, setReentryModalError] = useState<string | null>(
+    null,
+  );
+  const [commercialActionLoading, setCommercialActionLoading] = useState(false);
 
   useEffect(() => {
     if (!copyMessage) {
@@ -236,6 +245,8 @@ export default function CompanyPage() {
           const commercial = await companyApi.getBilling(loaded.id);
           setBilling(commercial.data ?? null);
           setBillingError(null);
+          const reentries = await companyApi.listReentry(loaded.id);
+          setReentryRequests(reentries.data ?? []);
         } catch (error) {
           setBilling(null);
           setBillingError(getFriendlyErrorMessage(getApiError(error)));
@@ -254,6 +265,7 @@ export default function CompanyPage() {
       } else {
         setBilling(null);
         setBillingError(null);
+        setReentryRequests([]);
         setAccessStatus(null);
         setAccessError(null);
         setAccessLoading(false);
@@ -412,6 +424,46 @@ export default function CompanyPage() {
       setReactivateModalError(getFriendlyErrorMessage(failure));
     } finally {
       setLifecycleLoading(false);
+    }
+  }
+
+  async function handleCancelSubscription() {
+    if (!company) {
+      return;
+    }
+    setCommercialActionLoading(true);
+    setCancelModalError(null);
+    try {
+      await companyApi.cancelSubscription(company.id);
+      setSuccessMessage(
+        "Cancelamento comercial registado. A desactivação operacional continua independente.",
+      );
+      setCancelModalOpen(false);
+      await loadCompany();
+    } catch (error) {
+      setCancelModalError(getFriendlyErrorMessage(getApiError(error)));
+    } finally {
+      setCommercialActionLoading(false);
+    }
+  }
+
+  async function handleRequestReentry() {
+    if (!company) {
+      return;
+    }
+    setCommercialActionLoading(true);
+    setReentryModalError(null);
+    try {
+      await companyApi.requestReentry(company.id);
+      setSuccessMessage(
+        "Pedido de reentrada registado. Aguarda decisão do administrador global.",
+      );
+      setReentryModalOpen(false);
+      await loadCompany();
+    } catch (error) {
+      setReentryModalError(getFriendlyErrorMessage(getApiError(error)));
+    } finally {
+      setCommercialActionLoading(false);
     }
   }
 
@@ -588,6 +640,12 @@ export default function CompanyPage() {
                             billing.subscription.trialEndsAt,
                         )}
                       </dd>
+                      <dt className="col-sm-4">Cancelamento efectivo</dt>
+                      <dd className="col-sm-8">
+                        {formatCommercialDate(
+                          billing.subscription.cancelEffectiveAt,
+                        )}
+                      </dd>
                     </dl>
 
                     <h3 className="h6">Histórico de pagamentos</h3>
@@ -635,6 +693,8 @@ export default function CompanyPage() {
                       </div>
                     )}
 
+                    {billing.subscription.status !== "cancelled" &&
+                      !billing.subscription.cancelEffectiveAt && (
                     <form
                       className="row g-2"
                       onSubmit={(event) => {
@@ -696,12 +756,47 @@ export default function CompanyPage() {
                             : "Submeter pagamento"}
                         </button>
                       </div>
-                    </form>
                     <p className="form-text mb-0">
                       O pagamento fica submetido até à confirmação do
                       administrador global. O valor e a moeda são definidos pelo
                       sistema.
                     </p>
+                    </form>
+                    )}
+
+                    <div className="mt-3">
+                      <p className="text-muted">
+                        O cancelamento comercial não é a desactivação
+                        operacional. Os dados da empresa são preservados.
+                      </p>
+                      {billing.subscription.status !== "cancelled" &&
+                        !billing.subscription.cancelEffectiveAt && (
+                          <button
+                            type="button"
+                            className="btn btn-outline-danger me-2"
+                            onClick={() => setCancelModalOpen(true)}
+                          >
+                            Pedir cancelamento comercial
+                          </button>
+                        )}
+                      {billing.subscription.status === "cancelled" &&
+                        !reentryRequests.some(
+                          (request) => request.status === "pending",
+                        ) && (
+                          <button
+                            type="button"
+                            className="btn btn-outline-primary"
+                            onClick={() => setReentryModalOpen(true)}
+                          >
+                            Pedir reentrada
+                          </button>
+                        )}
+                      {reentryRequests[0] && (
+                        <p className="mt-2 mb-0">
+                          Pedido de reentrada: {reentryRequests[0].status}.
+                        </p>
+                      )}
+                    </div>
                   </>
                 )}
               </div>
@@ -969,6 +1064,43 @@ export default function CompanyPage() {
           value={requestReason}
           onChange={(event) => setRequestReason(event.target.value)}
         />
+      </DestructiveConfirmModal>
+
+      <DestructiveConfirmModal
+        isOpen={cancelModalOpen}
+        title="Pedir cancelamento comercial"
+        onClose={() => setCancelModalOpen(false)}
+        onConfirm={() => void handleCancelSubscription()}
+        isSubmitting={commercialActionLoading}
+        errorMessage={cancelModalError}
+        confirmLabel="Confirmar cancelamento"
+        submittingLabel="A enviar..."
+        focusCancelOnOpen
+        closeOnEscape
+      >
+        <p>
+          O cancelamento comercial não desactiva a empresa nem apaga dados. Se
+          existir período pago vigente, o efeito ocorre no fim desse período.
+        </p>
+      </DestructiveConfirmModal>
+
+      <DestructiveConfirmModal
+        isOpen={reentryModalOpen}
+        title="Pedir reentrada"
+        onClose={() => setReentryModalOpen(false)}
+        onConfirm={() => void handleRequestReentry()}
+        isSubmitting={commercialActionLoading}
+        errorMessage={reentryModalError}
+        confirmLabel="Enviar pedido"
+        submittingLabel="A enviar..."
+        focusCancelOnOpen
+        closeOnEscape
+      >
+        <p>
+          A reentrada mantém a mesma empresa e exige nova aprovação
+          administrativa. Não é um novo registo e não concede período
+          experimental.
+        </p>
       </DestructiveConfirmModal>
     </section>
   );

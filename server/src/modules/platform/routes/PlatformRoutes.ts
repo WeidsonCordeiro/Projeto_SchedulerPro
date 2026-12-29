@@ -5,6 +5,7 @@ import PlatformRegistrationController from "../controllers/PlatformRegistrationC
 import PlatformOperationRequestController from "../controllers/PlatformOperationRequestController";
 import PlatformCommercialController from "../controllers/PlatformCommercialController";
 import PlatformAccessController from "../controllers/PlatformAccessController";
+import PlatformReentryController from "../controllers/PlatformReentryController";
 import { validateRequest } from "../../../middlewares/validation.middleware";
 import { validateObjectId } from "../../../middlewares/object-id.middleware";
 import RequirePlatformAdminMiddleware from "../../../middlewares/require-platform-admin.middleware";
@@ -338,6 +339,37 @@ router.post(
   body("days").isInt({ min: 1, max: 7 }),
   validateRequest,
   PlatformAccessController.grantException,
+);
+
+router.get(
+  "/reentries",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_REENTRY_REVIEW,
+  ),
+  PlatformReentryController.list,
+);
+
+router.post(
+  "/reentries/:requestId/approve",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_REENTRY_REVIEW,
+  ),
+  validateObjectId("requestId"),
+  PlatformReentryController.approve,
+);
+
+router.post(
+  "/reentries/:requestId/reject",
+  RequirePlatformAdminMiddleware.requirePlatformAdmin,
+  RequirePlatformAdminMiddleware.requirePermission(
+    PlatformPermission.PLATFORM_REENTRY_REVIEW,
+  ),
+  validateObjectId("requestId"),
+  body("reason").isString().trim().notEmpty(),
+  validateRequest,
+  PlatformReentryController.reject,
 );
 
 router.get(

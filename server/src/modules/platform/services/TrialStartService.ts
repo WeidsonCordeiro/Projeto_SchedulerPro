@@ -47,6 +47,23 @@ class TrialStartService {
         return this.existingTrialResult(company, current);
       }
 
+      const cancelledHistory = await Subscription.exists({
+        companyId: company._id,
+        status: SubscriptionStatus.CANCELLED,
+      }).session(session);
+      if (cancelledHistory || current?.founderEligible === false) {
+        await session.commitTransaction();
+        return {
+          started: false,
+          alreadyStarted: false,
+          trialStartedAt: current?.trialStartedAt ?? null,
+          trialEndsAt: current?.trialEndsAt ?? null,
+          timezone: company.timezone,
+          approvalStatus: company.approvalStatus ?? null,
+          companyActive: company.isActive,
+        };
+      }
+
       const owner = await User.findOne({
         companyId: company._id,
         role: Role.OWNER,

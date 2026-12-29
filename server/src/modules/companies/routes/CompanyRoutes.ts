@@ -21,6 +21,7 @@ import { updateCompanyValidator } from "../validators/update-company.validator";
 import { createOperationRequestValidator } from "../validators/operation-request.validator";
 import CompanyOperationRequestController from "../controllers/CompanyOperationRequestController";
 import CompanyBillingController from "../controllers/CompanyBillingController";
+import CompanyCommercialLifecycleController from "../controllers/CompanyCommercialLifecycleController";
 import { submitPaymentValidator } from "../validators/payment.validator";
 import { validateRequest } from "../../../middlewares/validation.middleware";
 import { uploadSingleImage } from "../../../providers/images/imageUpload.middleware";
@@ -91,6 +92,33 @@ router.get(
   PasswordChangeMiddleware.requirePasswordChangeCompleted,
   hasPermission(Permission.COMPANY_BILLING_READ),
   CompanyBillingController.listPayments,
+);
+
+router.post(
+  "/:id/subscription/cancel",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_SUBSCRIPTION_CANCEL),
+  CompanyCommercialLifecycleController.cancel,
+);
+
+router.get(
+  "/:id/reentry",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_REENTRY_REQUEST),
+  CompanyCommercialLifecycleController.listReentry,
+);
+
+router.post(
+  "/:id/reentry",
+  AuthMiddleware.authenticate,
+  validateObjectId("id"),
+  PasswordChangeMiddleware.requirePasswordChangeCompleted,
+  hasPermission(Permission.COMPANY_REENTRY_REQUEST),
+  CompanyCommercialLifecycleController.requestReentry,
 );
 
 router.post(

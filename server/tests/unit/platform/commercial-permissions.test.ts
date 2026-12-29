@@ -13,6 +13,8 @@ describe("permissões comerciais", () => {
       expect.arrayContaining([
         Permission.COMPANY_BILLING_READ,
         Permission.COMPANY_PAYMENT_SUBMIT,
+        Permission.COMPANY_SUBSCRIPTION_CANCEL,
+        Permission.COMPANY_REENTRY_REQUEST,
       ]),
     );
 
@@ -20,6 +22,12 @@ describe("permissões comerciais", () => {
       expect(RolePermissions[role]).not.toContain(Permission.COMPANY_BILLING_READ);
       expect(RolePermissions[role]).not.toContain(
         Permission.COMPANY_PAYMENT_SUBMIT,
+      );
+      expect(RolePermissions[role]).not.toContain(
+        Permission.COMPANY_SUBSCRIPTION_CANCEL,
+      );
+      expect(RolePermissions[role]).not.toContain(
+        Permission.COMPANY_REENTRY_REQUEST,
       );
     }
   });
@@ -33,6 +41,7 @@ describe("permissões comerciais", () => {
         PlatformPermission.PLATFORM_PAYMENT_RECORD,
         PlatformPermission.PLATFORM_SUBSCRIPTION_READ,
         PlatformPermission.PLATFORM_FOUNDER_READ,
+        PlatformPermission.PLATFORM_REENTRY_REVIEW,
       ]),
     );
   });

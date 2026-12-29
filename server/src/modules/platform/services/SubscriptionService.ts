@@ -10,7 +10,9 @@ import Subscription, {
 } from "../models/Subscription.model";
 import Payment from "../models/Payment.model";
 import Company from "../../companies/models/Company.model";
+import CompanyRepository from "../../companies/repositories/CompanyRepository";
 import BillingPeriodService from "./BillingPeriodService";
+import PlatformAuditService from "./PlatformAuditService";
 import { PaymentStatus } from "../../../constants/platform";
 
 const STATUS_WRITE_MAX_ATTEMPTS = 4;
@@ -34,6 +36,63 @@ class SubscriptionService {
     }
 
     return query;
+  }
+
+  public async findLatestCancelled(
+    companyId: string,
+    session?: ClientSession,
+  ): Promise<SubscriptionDocument | null> {
+    if (!Types.ObjectId.isValid(companyId)) {
+      return null;
+    }
+
+    const query = Subscription.findOne({
+      companyId,
+      status: SubscriptionStatus.CANCELLED,
+    }).sort({ updatedAt: -1 });
+
+    if (session) {
+      query.session(session);
+    }
+
+    return query;
+  }
+
+  public async findForAccess(
+    companyId: string,
+    session?: ClientSession,
+  ): Promise<SubscriptionDocument | null> {
+    const current = await this.findCurrentByCompanyId(companyId, session);
+    if (current) {
+      return current;
+    }
+    return this.findLatestCancelled(companyId, session);
+  }
+
+  public async isFounderIneligible(
+    companyId: string,
+    subscriptionId: string,
+    session?: ClientSession,
+  ): Promise<boolean> {
+    const cancelledQuery = Subscription.exists({
+      companyId,
+      status: SubscriptionStatus.CANCELLED,
+    });
+    if (session) {
+      cancelledQuery.session(session);
+    }
+    if (await cancelledQuery) {
+      return true;
+    }
+
+    const currentQuery = Subscription.findById(subscriptionId).select(
+      "founderEligible",
+    );
+    if (session) {
+      currentQuery.session(session);
+    }
+    const current = await currentQuery;
+    return current?.founderEligible === false;
   }
 
   public async createCurrent(input: {
@@ -78,23 +137,32 @@ class SubscriptionService {
     return Boolean(await query);
   }
 
-  public async hadPreviousPaidContract(companyId: string): Promise<boolean> {
-    const cancelled = await Subscription.find({
+  public async hadPreviousPaidContract(
+    companyId: string,
+    session?: ClientSession,
+  ): Promise<boolean> {
+    const cancelledQuery = Subscription.find({
       companyId,
       status: SubscriptionStatus.CANCELLED,
     }).select("_id");
+    if (session) {
+      cancelledQuery.session(session);
+    }
+    const cancelled = await cancelledQuery;
 
     if (cancelled.length === 0) {
       return false;
     }
 
-    return Boolean(
-      await Payment.exists({
-        companyId,
-        subscriptionId: { $in: cancelled.map((item) => item._id) },
-        status: PaymentStatus.CONFIRMED,
-      }),
-    );
+    const paymentQuery = Payment.exists({
+      companyId,
+      subscriptionId: { $in: cancelled.map((item) => item._id) },
+      status: PaymentStatus.CONFIRMED,
+    });
+    if (session) {
+      paymentQuery.session(session);
+    }
+    return Boolean(await paymentQuery);
   }
 
   public async evaluateAndPersistStatus(
@@ -110,6 +178,51 @@ class SubscriptionService {
     for (let attempt = 1; attempt <= STATUS_WRITE_MAX_ATTEMPTS; attempt += 1) {
       if (current.status === SubscriptionStatus.CANCELLED) {
         return current;
+      }
+
+      if (
+        current.cancelEffectiveAt &&
+        current.cancelEffectiveAt.getTime() <= now.getTime()
+      ) {
+        if (session) {
+          await CompanyRepository.touchAccessSerialization(
+            current.companyId,
+            session,
+          );
+        } else {
+          await Company.updateOne(
+            { _id: current.companyId, deletedAt: null },
+            { $currentDate: { updatedAt: true } },
+          );
+        }
+
+        const cancelled = await Subscription.findOneAndUpdate(
+          { _id: current._id, status: current.status },
+          { status: SubscriptionStatus.CANCELLED },
+          { returnDocument: "after", session },
+        );
+        if (cancelled) {
+          await PlatformAuditService.record(
+            {
+              actorKind: "platform_administrator",
+              companyId: cancelled.companyId.toString(),
+              operation: "PLATFORM_SUBSCRIPTION_CANCEL_EFFECTIVE",
+              after: {
+                subscriptionId: cancelled._id.toString(),
+                cancelEffectiveAt: cancelled.cancelEffectiveAt,
+                status: cancelled.status,
+              },
+            },
+            session,
+          );
+          return cancelled;
+        }
+        const reloaded = await this.reloadSubscription(current._id, session);
+        if (!reloaded) {
+          return current;
+        }
+        current = reloaded;
+        continue;
       }
 
       const decision = this.decideStatus(current, now);
@@ -208,6 +321,8 @@ class SubscriptionService {
         currency: subscription.currency ?? null,
         priceKind: subscription.priceKind ?? null,
         founder: subscription.founder,
+        cancellationRequestedAt: subscription.cancellationRequestedAt ?? null,
+        cancelEffectiveAt: subscription.cancelEffectiveAt ?? null,
       };
     });
   }

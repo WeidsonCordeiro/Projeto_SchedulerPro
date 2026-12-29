@@ -133,6 +133,22 @@ export const HttpMessages = {
   FINANCIAL_EXCEPTION_EXISTS: "Já existe uma excepção financeira válida.",
   FINANCIAL_EXCEPTION_CANCEL_LIMIT:
     "A excepção financeira não pode ultrapassar o cancelamento agendado.",
+  SUBSCRIPTION_CANCELLED: "Cancelamento comercial registado.",
+  SUBSCRIPTION_CANCEL_EXISTS: "O cancelamento comercial já está registado.",
+  SUBSCRIPTION_CANCEL_INCONSISTENT:
+    "Os períodos pagos não coincidem com a assinatura. O cancelamento não foi aplicado.",
+  SUBSCRIPTION_NOT_CANCELLABLE:
+    "Não existe uma contratação vigente para cancelar.",
+  PAYMENT_CANCEL_LIMIT:
+    "O pagamento não pode prolongar a contratação para além do cancelamento agendado.",
+  REENTRY_REQUESTED: "Pedido de reentrada registado.",
+  REENTRY_REQUESTS_FOUND: "Pedidos de reentrada encontrados.",
+  REENTRY_DECIDED: "Pedido de reentrada decidido.",
+  REENTRY_NOT_AVAILABLE:
+    "A reentrada só está disponível depois do cancelamento efectivo.",
+  REENTRY_PENDING_EXISTS: "Já existe um pedido de reentrada pendente.",
+  REENTRY_DECISION_REFUSED: "A decisão de reentrada não pode ser aplicada.",
+  REENTRY_INVALID: "O pedido de reentrada é inválido.",
   COMPANY_ACCESS_FOUND: "Estado de autorização encontrado.",
   ADMIN_SUSPENSIONS_FOUND: "Suspensões administrativas encontradas.",
   FINANCIAL_EXCEPTIONS_FOUND: "Excepções financeiras encontradas.",

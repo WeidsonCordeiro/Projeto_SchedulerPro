@@ -23,6 +23,7 @@ export interface ISubscription {
   currency?: CommercialCurrency | string | null;
   priceKind?: PriceKind | null;
   founder: boolean;
+  founderEligible: boolean;
   cancellationRequestedAt?: Date | null;
   cancelEffectiveAt?: Date | null;
   trialExtensionDays: number;
@@ -74,6 +75,7 @@ const SubscriptionSchema = new Schema<ISubscription>(
       default: null,
     },
     founder: { type: Boolean, default: false },
+    founderEligible: { type: Boolean, default: true },
     cancellationRequestedAt: { type: Date, default: null },
     cancelEffectiveAt: { type: Date, default: null },
     trialExtensionDays: { type: Number, default: 0 },

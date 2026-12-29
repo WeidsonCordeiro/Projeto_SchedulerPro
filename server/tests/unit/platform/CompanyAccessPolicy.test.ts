@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { companyRepository, subscriptionService, adminSuspensions, financialExceptions } =
   vi.hoisted(() => ({
     companyRepository: { findById: vi.fn() },
-    subscriptionService: { findCurrentByCompanyId: vi.fn() },
+    subscriptionService: { findForAccess: vi.fn() },
     adminSuspensions: { findActive: vi.fn() },
     financialExceptions: { findValid: vi.fn() },
   }));
@@ -40,7 +40,7 @@ describe("CompanyAccessPolicy", () => {
       country: null,
       approvalStatus: null,
     });
-    subscriptionService.findCurrentByCompanyId.mockResolvedValue(null);
+    subscriptionService.findForAccess.mockResolvedValue(null);
 
     const decision = await CompanyAccessPolicy.evaluate({
       companyId,
@@ -58,7 +58,7 @@ describe("CompanyAccessPolicy", () => {
       country: "PT",
       approvalStatus: "approved",
     });
-    subscriptionService.findCurrentByCompanyId.mockResolvedValue({
+    subscriptionService.findForAccess.mockResolvedValue({
       status: "active",
       timezone: "Europe/Lisbon",
       currentPeriodStart: new Date("2026-01-01T00:00:00.000Z"),
@@ -87,7 +87,7 @@ describe("CompanyAccessPolicy", () => {
       country: "PT",
       approvalStatus: "approved",
     });
-    subscriptionService.findCurrentByCompanyId.mockResolvedValue({
+    subscriptionService.findForAccess.mockResolvedValue({
       status: "active",
       timezone: "Europe/Lisbon",
       currentPeriodStart: new Date("2026-01-01T00:00:00.000Z"),
@@ -115,7 +115,7 @@ describe("CompanyAccessPolicy", () => {
       country: null,
       approvalStatus: null,
     });
-    subscriptionService.findCurrentByCompanyId.mockResolvedValue(null);
+    subscriptionService.findForAccess.mockResolvedValue(null);
 
     const decision = await CompanyAccessPolicy.evaluate({
       companyId,
@@ -144,7 +144,7 @@ describe("CompanyAccessPolicy", () => {
       country: "PT",
       approvalStatus: "approved",
     });
-    subscriptionService.findCurrentByCompanyId.mockResolvedValue({
+    subscriptionService.findForAccess.mockResolvedValue({
       status: "past_due",
       timezone: "Europe/Lisbon",
       trialEndsAt: new Date("2026-05-01T10:00:00.000Z"),
@@ -174,7 +174,7 @@ describe("CompanyAccessPolicy", () => {
       country: "PT",
       approvalStatus: "approved",
     });
-    subscriptionService.findCurrentByCompanyId.mockResolvedValue({
+    subscriptionService.findForAccess.mockResolvedValue({
       status: "past_due",
       timezone: "Europe/Lisbon",
       trialEndsAt: new Date("2026-05-01T10:00:00.000Z"),
@@ -200,7 +200,7 @@ describe("CompanyAccessPolicy", () => {
       country: "PT",
       approvalStatus: "approved",
     });
-    subscriptionService.findCurrentByCompanyId.mockResolvedValue({
+    subscriptionService.findForAccess.mockResolvedValue({
       status: "past_due",
       timezone: "Europe/Lisbon",
       trialEndsAt: new Date("2026-05-01T10:00:00.000Z"),
@@ -224,7 +224,7 @@ describe("CompanyAccessPolicy", () => {
       country: "PT",
       approvalStatus: "approved",
     });
-    subscriptionService.findCurrentByCompanyId.mockResolvedValue({
+    subscriptionService.findForAccess.mockResolvedValue({
       status: "past_due",
       timezone: "Europe/Lisbon",
       currentPeriodStart: new Date("2026-04-01T00:00:00.000Z"),
@@ -251,7 +251,7 @@ describe("CompanyAccessPolicy", () => {
       country: null,
       approvalStatus: null,
     });
-    subscriptionService.findCurrentByCompanyId.mockResolvedValue(null);
+    subscriptionService.findForAccess.mockResolvedValue(null);
 
     const decision = await CompanyAccessPolicy.evaluate({
       companyId,
@@ -261,5 +261,49 @@ describe("CompanyAccessPolicy", () => {
 
     expect(decision.allowed).toBe(true);
     expect(decision.ownerLimitedAccess).toBe(true);
+  });
+
+  it("bloqueia no instante cancelEffectiveAt e não trata cancelada como legado", async () => {
+    companyRepository.findById.mockResolvedValue({
+      _id: companyId,
+      isActive: true,
+      country: "PT",
+      approvalStatus: "approved",
+    });
+    subscriptionService.findForAccess.mockResolvedValue({
+      status: "active",
+      timezone: "Europe/Lisbon",
+      currentPeriodStart: new Date("2026-04-01T00:00:00.000Z"),
+      currentPeriodEnd: new Date("2026-06-01T00:00:00.000Z"),
+      cancelEffectiveAt: new Date("2026-06-01T00:00:00.000Z"),
+    });
+
+    const before = await CompanyAccessPolicy.evaluate({
+      companyId,
+      operation: "TENANT_OPERATE",
+      evaluatedAt: new Date("2026-05-31T23:59:59.000Z"),
+    });
+    expect(before.allowed).toBe(true);
+
+    const atEffective = await CompanyAccessPolicy.evaluate({
+      companyId,
+      operation: "TENANT_OPERATE",
+      evaluatedAt: new Date("2026-06-01T00:00:00.000Z"),
+    });
+    expect(atEffective.allowed).toBe(false);
+    expect(atEffective.reason).toBe("SUBSCRIPTION_CANCELLED");
+
+    subscriptionService.findForAccess.mockResolvedValue({
+      status: "cancelled",
+      timezone: "Europe/Lisbon",
+      cancelEffectiveAt: new Date("2026-06-01T00:00:00.000Z"),
+    });
+    const cancelled = await CompanyAccessPolicy.evaluate({
+      companyId,
+      operation: "TENANT_OPERATE",
+      evaluatedAt: new Date("2026-06-02T00:00:00.000Z"),
+    });
+    expect(cancelled.reason).toBe("SUBSCRIPTION_CANCELLED");
+    expect(cancelled.reasons).not.toContain("LEGACY_COMMERCIAL_DATA_MISSING");
   });
 });

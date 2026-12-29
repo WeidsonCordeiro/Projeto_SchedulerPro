@@ -28,6 +28,9 @@ vi.mock("../../api/endpoints/platform.api", () => ({
     registerPayment: vi.fn(),
     rejectPayment: vi.fn(),
     getFounderCounter: vi.fn(),
+    listReentries: vi.fn(),
+    approveReentry: vi.fn(),
+    rejectReentry: vi.fn(),
     getCompanyAccess: vi.fn(),
     listAdminSuspensions: vi.fn(),
     suspendCompany: vi.fn(),
@@ -51,6 +54,11 @@ function renderPage() {
 describe("PlatformHomePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(platformApi.listReentries).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [],
+    });
   });
 
   it("carrega a fila sem settings quando falta PLATFORM_SETTINGS", async () => {

@@ -581,6 +581,13 @@ Uma empresa que cancelou e pretende regressar passa por nova aprovação adminis
 
 Funcionários, clientes, serviços e agendamentos elegíveis preservam-se. A assinatura cancelada não reabre. Os pagamentos novos ligam-se à assinatura nova. Os antigos ficam na anterior. No máximo uma assinatura vigente. O histórico das decisões de reentrada preserva-se. O preço fundador não regressa.
 
+Decisões técnicas da Fase 6, sem alterar as regras acima:
+
+- A nova assinatura de reentrada nasce `past_due`, sem datas de teste, com `founder` falso, `founderEligible` falso e `priceKind` standard. A empresa só opera quando o pagamento confirmado e os restantes requisitos de autorização estiverem cumpridos.
+- `founderEligible` é o critério persistente de elegibilidade Founder. Uma assinatura cancelada, mesmo sem pagamento confirmado, torna a empresa inelegível. O cancelamento não devolve vaga Founder.
+- Pedidos operacionais pendentes da Fase 3 não são aprovados, recusados nem apagados pela reentrada. Também não substituem a aprovação da reentrada e não alteram `isActive`.
+- A autorização usa `cancelEffectiveAt` e o instante actual. O scheduler pode persistir `cancelled`, mas o acesso fecha na data mesmo que o scheduler atrase.
+
 ---
 
 ## 11. Painel global

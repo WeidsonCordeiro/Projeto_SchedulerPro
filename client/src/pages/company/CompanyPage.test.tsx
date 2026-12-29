@@ -30,6 +30,9 @@ vi.mock("../../api/endpoints/company.api", () => ({
     getAccess: vi.fn(),
     listPayments: vi.fn(),
     submitPayment: vi.fn(),
+    cancelSubscription: vi.fn(),
+    listReentry: vi.fn(),
+    requestReentry: vi.fn(),
   },
 }));
 
@@ -141,6 +144,11 @@ describe("CompanyPage", () => {
         reasons: [],
         evaluatedAt: "2026-12-28T00:00:00.000Z",
       },
+    });
+    vi.mocked(companyApi.listReentry).mockResolvedValue({
+      success: true,
+      message: "ok",
+      data: [],
     });
     vi.mocked(companyApi.getBilling).mockResolvedValue({
       success: true,
@@ -953,6 +961,18 @@ describe("CompanyPage", () => {
     expect(screen.queryByText(/Operação interna:/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /tentar novamente/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("mostra o pedido de cancelamento comercial sem o confundir com a desactivação", async () => {
+    renderPage();
+    expect(
+      await screen.findByRole("button", {
+        name: "Pedir cancelamento comercial",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/não é a desactivação operacional/i),
     ).toBeInTheDocument();
   });
 

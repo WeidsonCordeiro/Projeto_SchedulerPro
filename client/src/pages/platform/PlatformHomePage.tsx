@@ -114,6 +114,15 @@ export default function PlatformHomePage() {
   const [registerCompanyId, setRegisterCompanyId] = useState("");
   const [registerMethod, setRegisterMethod] = useState("mbway");
   const [registerReference, setRegisterReference] = useState("");
+  const [reentries, setReentries] = useState<
+    Array<{
+      id: string;
+      companyName: string | null;
+      country: string | null;
+      status: string;
+    }>
+  >([]);
+  const [reentryReason, setReentryReason] = useState<Record<string, string>>({});
 
   async function loadDashboard() {
     setIsLoading(true);
@@ -146,6 +155,9 @@ export default function PlatformHomePage() {
       const canReadFounder = Boolean(
         administrator?.permissions.includes("PLATFORM_FOUNDER_READ"),
       );
+      const canReviewReentry = Boolean(
+        administrator?.permissions.includes("PLATFORM_REENTRY_REVIEW"),
+      );
 
       const [
         settings,
@@ -156,6 +168,7 @@ export default function PlatformHomePage() {
         pendingPayments,
         commercialSubscriptions,
         founder,
+        pendingReentries,
       ] = await Promise.all([
         canReadSettings ? platformApi.settings() : Promise.resolve(null),
         canReadQueue ? platformApi.listRegistrations() : Promise.resolve(null),
@@ -173,6 +186,7 @@ export default function PlatformHomePage() {
           ? platformApi.listSubscriptions()
           : Promise.resolve(null),
         canReadFounder ? platformApi.getFounderCounter() : Promise.resolve(null),
+        canReviewReentry ? platformApi.listReentries() : Promise.resolve(null),
       ]);
 
       if (settings?.data) {
@@ -185,6 +199,7 @@ export default function PlatformHomePage() {
       setPayments(pendingPayments?.data ?? []);
       setSubscriptions(commercialSubscriptions?.data ?? []);
       setFounderCounter(founder?.data ?? null);
+      setReentries(pendingReentries?.data ?? []);
     } catch (error) {
       const failure = getApiError(error);
       if (failure.status === 401) {
@@ -285,6 +300,7 @@ export default function PlatformHomePage() {
   const canLiftSuspension = admin.permissions.includes(
     "PLATFORM_COMPANY_REACTIVATE",
   );
+  const canReviewReentry = admin.permissions.includes("PLATFORM_REENTRY_REVIEW");
   const canGrantException = admin.permissions.includes(
     "PLATFORM_FINANCIAL_EXCEPTION",
   );
@@ -889,6 +905,74 @@ export default function PlatformHomePage() {
         </div>
       )}
 
+      {canReviewReentry && (
+        <div className="card mb-4">
+          <div className="card-header">
+            <h2 className="h5 mb-0">Pedidos de reentrada</h2>
+          </div>
+          <div className="card-body">
+            {reentries.length === 0 ? (
+              <p className="mb-0">Não há pedidos de reentrada pendentes.</p>
+            ) : (
+              <ul className="list-group">
+                {reentries.map((request) => (
+                  <li key={request.id} className="list-group-item">
+                    <p className="mb-1">
+                      {request.companyName ?? request.id} —{" "}
+                      {request.country ?? "—"}
+                    </p>
+                    <p className="text-muted">
+                      A reentrada cria uma nova contratação na mesma empresa.
+                      Não reabre a assinatura cancelada e não concede período
+                      experimental nem preço Founder.
+                    </p>
+                    <label className="form-label" htmlFor={`reentry-${request.id}`}>
+                      Motivo da rejeição
+                    </label>
+                    <input
+                      id={`reentry-${request.id}`}
+                      className="form-control mb-2"
+                      value={reentryReason[request.id] ?? ""}
+                      onChange={(event) =>
+                        setReentryReason((current) => ({
+                          ...current,
+                          [request.id]: event.target.value,
+                        }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-success btn-sm me-2"
+                      onClick={() =>
+                        void runAction(() =>
+                          platformApi.approveReentry(request.id),
+                        )
+                      }
+                    >
+                      Aprovar reentrada
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger btn-sm"
+                      onClick={() =>
+                        void runAction(() =>
+                          platformApi.rejectReentry(
+                            request.id,
+                            reentryReason[request.id] ?? "",
+                          ),
+                        )
+                      }
+                    >
+                      Rejeitar reentrada
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
       {canReadSubscriptions && (
         <div className="card mb-4">
           <div className="card-header">
@@ -907,6 +991,7 @@ export default function PlatformHomePage() {
                       <th>País</th>
                       <th>Preço acordado</th>
                       <th>Período</th>
+                      <th>Cancelamento</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -933,6 +1018,13 @@ export default function PlatformHomePage() {
                                     ).toLocaleDateString("pt-PT")
                                   : "—"
                               }`
+                            : "—"}
+                        </td>
+                        <td>
+                          {subscription.cancelEffectiveAt
+                            ? new Date(
+                                subscription.cancelEffectiveAt,
+                              ).toLocaleDateString("pt-PT")
                             : "—"}
                         </td>
                       </tr>

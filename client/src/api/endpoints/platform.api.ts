@@ -84,6 +84,17 @@ export interface PlatformSubscription {
   currency: string | null;
   priceKind: string | null;
   founder: boolean;
+  cancellationRequestedAt?: string | null;
+  cancelEffectiveAt?: string | null;
+}
+
+export interface PlatformReentryRequest {
+  id: string;
+  companyId: string;
+  companyName: string | null;
+  country: string | null;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
 }
 
 export interface PlatformFounderCounter {
@@ -342,6 +353,28 @@ const platformApi = {
     const { data } = await platformClient.post(
       `/platform/companies/${companyId}/financial-exceptions`,
       payload,
+    );
+    return data;
+  },
+
+  async listReentries() {
+    const { data } = await platformClient.get<
+      ApiResponse<PlatformReentryRequest[]>
+    >("/platform/reentries");
+    return data;
+  },
+
+  async approveReentry(requestId: string) {
+    const { data } = await platformClient.post(
+      `/platform/reentries/${requestId}/approve`,
+    );
+    return data;
+  },
+
+  async rejectReentry(requestId: string, reason: string) {
+    const { data } = await platformClient.post(
+      `/platform/reentries/${requestId}/reject`,
+      { reason },
     );
     return data;
   },

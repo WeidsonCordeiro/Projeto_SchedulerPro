@@ -6,6 +6,7 @@ import type {
   CompanyBilling,
   CompanyPayment,
   OperationRequest,
+  ReentryRequest,
   UpdateCompanyPayload,
 } from "../../types/company";
 
@@ -77,6 +78,25 @@ export const companyApi = {
   async listPayments(id: string) {
     const { data } = await apiClient.get<ApiResponse<CompanyPayment[]>>(
       `/companies/${id}/payments`,
+    );
+    return data;
+  },
+
+  async cancelSubscription(id: string) {
+    const { data } = await apiClient.post(`/companies/${id}/subscription/cancel`);
+    return data;
+  },
+
+  async listReentry(id: string) {
+    const { data } = await apiClient.get<ApiResponse<ReentryRequest[]>>(
+      `/companies/${id}/reentry`,
+    );
+    return data;
+  },
+
+  async requestReentry(id: string) {
+    const { data } = await apiClient.post<ApiResponse<ReentryRequest>>(
+      `/companies/${id}/reentry`,
     );
     return data;
   },

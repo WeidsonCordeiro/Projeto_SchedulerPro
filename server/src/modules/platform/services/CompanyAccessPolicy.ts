@@ -114,7 +114,7 @@ class CompanyAccessPolicy {
       return this.decide(input, reasons, evaluatedAt, false);
     }
 
-    const subscription = await SubscriptionService.findCurrentByCompanyId(
+    const subscription = await SubscriptionService.findForAccess(
       input.companyId,
       input.session,
     );
@@ -159,16 +159,17 @@ class CompanyAccessPolicy {
       reasons.push("ADMIN_SUSPENSION");
     }
 
-    if (subscription?.status === SubscriptionStatus.CANCELLED) {
-      reasons.push("SUBSCRIPTION_CANCELLED");
-    } else if (
-      subscription?.cancelEffectiveAt &&
-      subscription.cancelEffectiveAt.getTime() <= evaluatedAt.getTime()
-    ) {
+    const cancellationEffective = Boolean(
+      subscription &&
+        (subscription.status === SubscriptionStatus.CANCELLED ||
+          (subscription.cancelEffectiveAt &&
+            subscription.cancelEffectiveAt.getTime() <= evaluatedAt.getTime())),
+    );
+    if (cancellationEffective) {
       reasons.push("SUBSCRIPTION_CANCELLED");
     }
 
-    if (subscription && hasCommercialData(company)) {
+    if (subscription && hasCommercialData(company) && !cancellationEffective) {
       const commercial = this.commercialBlock(subscription, evaluatedAt);
       if (commercial === "NO_ACTIVE_ENTITLEMENT") {
         reasons.push("NO_ACTIVE_ENTITLEMENT");
